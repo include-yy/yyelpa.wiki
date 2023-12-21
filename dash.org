@@ -5,7 +5,14 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 - REPO: https://github.com/magnars/dash.el
 - COMMIT: [[https://github.com/magnars/dash.el/commit/6db80c711ce947f6c6fa11e5c2257fff2c79d139][6db80c711ce947f6c6fa11e5c2257fff2c79d139]]
 
+* -map =(fn list)=
+** -map =(fn list)=
+*** -map =(fn list)=
 **** -map =(fn list)=
+***** -map =(fn list)=
+****** -map =(fn list)=
+******* -map =(fn list)=
+******** -map =(fn list)=
 
 对列表 =list= 中的每一项都调用函数 =fn= ，并返回结果列表：
 
