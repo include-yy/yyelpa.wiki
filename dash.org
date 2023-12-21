@@ -1,0 +1,16 @@
+dash.el 是由 Magnar Sveen 创建的一个 list 库，它强调的是 modern，相比于 Emacs 的原生函数在命名上更容易理解函数的用处。目前已经到了 2.19.1 版本。
+
+dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），README.md 文档（可前往 github [[https://github.com/magnars/dash.el?tab=readme-ov-file#functions][浏览]]）。算上 emacs 内置的原生函数，cl-lib 和 seq，现在有四套 list api 可用，当然功能上并不完全重合。我之前写过一篇介绍 emacs 列表函数的[[https://egh0bww1.com/posts/2021-10-04-13-emacs-list-functions/][文章]]，此处让我们关注 dash 本身的用法。
+
+- REPO: https://github.com/magnars/dash.el
+- COMMIT: [[https://github.com/magnars/dash.el/commit/6db80c711ce947f6c6fa11e5c2257fff2c79d139][6db80c711ce947f6c6fa11e5c2257fff2c79d139]]
+
+**** -map =(fn list)=
+
+对列表 =list= 中的每一项都调用函数 =fn= ，并返回结果列表：
+
+#+BEGIN_SRC elisp
+  (-map (lambda (num) (* num num)) '(1 2 3 4)) ;; => (1 4 9 16)
+  (-map #'1+ '(1 2 3 4)) ;; => (2 3 4 5)
+  (--map (* it it) '(1 2 3 4)) ;; => (1 4 9 16)
+#+END_SRC
