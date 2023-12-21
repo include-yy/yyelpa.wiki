@@ -101,6 +101,6 @@ uninstall, and upgrade it.
 
 可以参考 [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Format-of-ChangeLog.html][Format of ChangeLog]] 配置 Emacs 的 changelog 功能。
 
-** DO IT YOURSELF!
+** DO IT YOURSELF!!
 
 | [[https://www.pixiv.net/artworks/114401196][file:img/serufu-0.jpg]] | [[https://www.pixiv.net/artworks/114401196][file:img/serufu-1.jpg]] |
