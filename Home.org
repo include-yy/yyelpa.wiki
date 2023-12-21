@@ -1,3 +1,106 @@
-* yyelpa -- include-yy's Emacs Lisp Package Archive
+#+OPTIONS: toc:nil
+
+欢迎来到 yyelpa 的 wiki 页面。本 WIKI 的其他页面对某些包的安装或使用方法给出了详细的介绍。
+
+** 什么是 yyelpa
+
+yyelpa 的全称是 include-yy's Emacs Lisp Package Archive，与之相似的还有 [[https://elpa.gnu.org/][GNU ELPA]]，[[https://elpa.nongnu.org/][NonGNU ELPA]] 和 [[https://melpa.org/#/][MELPA]]。你可以通过 yyelpa 获取一些 Emacs Package。在 Elisp Manual 中，对 Emacs 包的定义如下：
+
+#+BEGIN_QUOTE
+Emacs provides a standard way to distribute Emacs Lisp code to
+users. A package is a collection of one or more files, formatted and
+bundled in such a way that users can easily download, install,
+uninstall, and upgrade it.
+
+[[https://www.gnu.org/software/emacs/manual/html_node/elisp/Packaging.html][Preparing Lisp code for distribution]]
+#+END_QUOTE
+
+这个项目的产生缘由只是我出于对 emacs 自带包管理而不是社区方案（比如 [[https://github.com/progfolio/elpaca][elpaca]], [[https://github.com/quelpa/quelpa][quelpa]], [[https://github.com/dimitri/el-get][el-get]], [[https://github.com/radian-software/straight.el][straight.el]], [[https://github.com/emacscollective/borg][borg]]）的兴趣写的一篇[[https://egh0bww1.com/posts/2023-12-20-47-emacs-package-management/][文章]]。如今有了 package-vc 我们可以直接从 git 仓库中下载并安装 el 包，创建并维护一个小规模的 ELPA 似乎意义并不是太大（也确实如此）。但拥有自己的 ELPA 确实也有以下的好处：
+
+- 可以修改原仓库中的代码后加入 archive，或者是裁剪掉一些无关代码的文档
+- 方便维护包与包之间的关系，保证 *整个* archive 的可用性
+- 和自己的配置相互整合
+
+如 REAME 中所说，本 ELPA 至少会做到以下三点：
+
+- 读过所有添加的包代码
+- 为需要测试的包添加必要的测试代码，并在构建前通过所有测试
+- 包体只保留最基本的代码文件和 README 以节省空间
+
+如果您想要使用这个 ELPA，请先确定它的安全性（比如读读代码或者拉下来跑跑每个包的测试），然后将以下代码添加到 emacs 配置文件中：
+
+#+BEGIN_SRC elisp
+(add-to-list 'package-archives
+	       '("yyelpa" . "https://elpa.egh0bww1.com/packages/"))
+;; 没有使用 gpg 创建 sig 文件
+(add-to-list 'package-unsigned-archives "yyelpa")
+;; （可选）设置高优先级
+;; (setq package-archive-priorities '(("yyelpa" . 100)))
+;; （可选）锁定某些包到 yyelpa
+;; (setq package-pinned-packages '((asmd . "yyelpa")))
+#+END_SRC
+
+如果您想要添加新包到这个 ELPA 中，可以通过 issue 向我发送代码或项目地址，或者是提交 PR：
+
+** 如何添加新包
+
+您可以通过 PR 来添加新包，我会在检查合并后构建并发布，PR 有以下要求：
+
+- 包需要位于仓库的 =packages= 目录下，以包名作为目录名
+- 包中的代码文件必须以包名作为文件名前缀，且提供元信息的文件名字必须与目录名相同
+- 测试文件名以 =test= 作为前缀，尽量使用 =ert= 作为测试工具
+- 除代码文件外只能包含 =README= 文件和 =ChangeLog= 文件
+  - =README= 内容应该尽量简短，包含包用途和安装使用说明即可
+  - =ChangeLog= 记录包的变更信息
+
+以下是含元信息代码文件格式示例：
+
+#+BEGIN_SRC elisp
+  ;;; {pkgname}.el --- {short doc} -*- lexical-binding:t; -*-
+
+  ;; Copyright (C) {year} {name} <{email}>
+
+  ;; Author: {name} <{email}>
+  ;; Maintainer: {name} <{email}>
+  ;; Created: {day month year}
+
+  ;; Package-Version: {version}
+  ;; Package-Requires: ((emacs "29.1"))
+  ;; Keywords: {k1 k2 ...}
+  ;; URL: {url or homepage}
+
+  ;; LICENSE here...
+
+  ;;; Commentary:
+
+  ;; comments start here...
+
+  ;;; Code:
+
+  ;; package code starts here...
+
+  ;;; {pkgname}.el ends here
+#+END_SRC
+
+以下是 ChangeLog 文件示例：
+
+#+BEGIN_SRC change-log
+2023-12-22  include-yy  <yy@egh0bww1.com>
+
+	* asmd.el (asmd-add): 添加加法函数
+
+2023-12-21  include-yy  <yy@egh0bww1.com>
+
+	* asmd.el (asmd-sub): 添加减法函数
+	* README: 添加 README
+
+2023-12-15  include-yy  <yy@egh0bww1.com>
+
+	* asmd.el: 添加新包 asmd.el
+#+END_SRC
+
+可以参考 [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Format-of-ChangeLog.html][Format of ChangeLog]] 配置 Emacs 的 changelog 功能。
+
+** DO IT YOURSELF!
 
 | [[https://www.pixiv.net/artworks/114401196][file:img/serufu-0.jpg]] | [[https://www.pixiv.net/artworks/114401196][file:img/serufu-1.jpg]] |
