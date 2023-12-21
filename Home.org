@@ -1,1 +1,4 @@
-Welcome to the yyelpa wiki!
+* yyelpa -- include-yy's Emacs Lisp Package Archive
+
+| [[https://www.pixiv.net/artworks/114401196][file:img/serufu-0.jpg]] | [[https://www.pixiv.net/artworks/114401196][file:seruhu-1.jpg]]|
+
