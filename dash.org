@@ -1,16 +1,2327 @@
-dash.el 是由 Magnar Sveen 创建的一个 list 库，它强调的是 modern，相比于 Emacs 的原生函数在命名上更容易理解函数的用处。目前已经到了 2.19.1 版本。
+#+OPTIONS: toc:nil
 
-dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），README.md 文档（可前往 github [[https://github.com/magnars/dash.el?tab=readme-ov-file#functions][浏览]]）。算上 emacs 内置的原生函数，cl-lib 和 seq，现在有四套 list api 可用，当然功能上并不完全重合。我之前写过一篇介绍 emacs 列表函数的[[https://egh0bww1.com/posts/2021-10-04-13-emacs-list-functions/][文章]]，此处让我们关注 dash 本身的用法。
+dash.el 是由 Magnar Sveen 创建的一个 list 库，它强调的是 modern，相比于 Emacs 的原生函数在命名上更容易理解函数的用处。它的特殊之处在于相当于使用了「空」作为包前缀，目前已经到了 2.19.1 版本。
 
-- REPO: https://github.com/magnars/dash.el
-- COMMIT: [[https://github.com/magnars/dash.el/commit/6db80c711ce947f6c6fa11e5c2257fff2c79d139][6db80c711ce947f6c6fa11e5c2257fff2c79d139]]
+dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），README.md 文档（可前往 github [[https://github.com/magnars/dash.el?tab=readme-ov-file#functions][浏览]]）。算上 emacs 内置的原生函数，cl-lib 和 seq，现在有四套 list api 可用，当然功能上并不完全重合。我之前写过一篇介绍 emacs 列表函数的[[https://egh0bww1.com/posts/2021-10-04-13-emacs-list-functions/][文章]]，此处让我们关注 dash 本身的用法。此文档的目的是提供中文方便阅读。
+
+- Repo Address: https://github.com/magnars/dash.el
+- Current Commit: [[https://github.com/magnars/dash.el/commit/6db80c711ce947f6c6fa11e5c2257fff2c79d139][6db80c711ce947f6c6fa11e5c2257fff2c79d139]]
+
+** ChangeLog
+
+** API
+
+*** Maps
 
 **** -map =(fn list)=
 
-对列表 =list= 中的每一项都调用函数 =fn= ，并返回结果列表：
+使用 =fn= 将 =list= 映射得到新表，有 anaphora 宏 =--map= ，内部直接使用了 =mapcar= 。
+
+类似函数有 =mapcar=, =seq-map=, =seq-mapn=, =cl-mapcar= 和 =cl-map= 。
 
 #+BEGIN_SRC elisp
-  (-map (lambda (num) (* num num)) '(1 2 3 4)) ;; => (1 4 9 16)
-  (-map #'1+ '(1 2 3 4)) ;; => (2 3 4 5)
-  (--map (* it it) '(1 2 3 4)) ;; => (1 4 9 16)
+  (-map (lambda (num) (* num num)) '(1 2 3 4))
+  ⇒ (1 4 9 16)
+  (-map #'1+ '(1 2 3 4))
+  ⇒ (2 3 4 5)
+  (--map (* it it) '(1 2 3 4))
+  ⇒ (1 4 9 16)
+#+END_SRC
+
+**** -map-when =(pred rep list)=
+
+=list= 中不满足 =pred= 的元素不会被映射而保持原值，满足 =pred= 的元素会被 =rep= 函数映射到新值。有 anaphora 宏 =--map-when= ，具有别名 =-replace-where= 和 =--replace-where= 。
+
+#+BEGIN_SRC elisp
+  (-map-when #'cl-evenp (lambda (x) (* x x)) '(1 2 3 4))
+  ⇒ (1 4 3 16)
+  (-map-when (lambda (x) (> x 5)) (lambda (x) (* x 2)) '(1 2 3 5 6 7 2 1))
+  ⇒ (1 2 3 5 12 14 2 1)
+  (--map-when (> it 2) (* it it) '(1 2 3 4))
+  ⇒ (1 2 9 16)
+  (--map-when (= it 2) 17 '(1 2 3 4))
+  ⇒ (1 17 3 4)
+#+END_SRC
+
+**** -map-first =(pred rep list)=
+
+类似于 =-map-when= ，但只对第一个满足 =pred= 的元素使用调用 =rep= 。有 anaphora 宏 =--map-first= 。
+
+#+BEGIN_SRC elisp
+  (-map-first #'cl-oddp '1+ '(1 2 3))
+  ⇒ (2 2 3)
+  (-map-first #'cl-evenp (lambda (x) (* x x)) '(1 2 3 4))
+  ⇒ (1 4 3 4)
+  (--map-first (> it 2) (* it it) '(1 2 3 4))
+  ⇒ (1 2 9 4)
+  (--map-first (= it 2) 17 '(1 2 3 2))
+  ⇒ (1 17 3 2)
+#+END_SRC
+
+**** -map-last =(pred rep list)=
+
+与 =-map-first= 相反，对最后一个满足 =pred= 的 =list= 元素调用 =rep= 函数。有 anaphora 宏 =--map-last= 。
+
+#+BEGIN_SRC elisp
+  (-map-last #'cl-oddp '1+ '(1 2 3))
+  ⇒ (1 2 4)
+  (-map-last 'even? 'square '(1 2 3 4))
+  ⇒ (1 2 3 16)
+  (--map-last (> it 2) (* it it) '(1 2 3 4))
+  ⇒ (1 2 3 16)
+  (--map-last (= it 2) 17 '(1 2 3 2))
+  ⇒ (1 2 3 17)
+#+END_SRC
+
+**** -map-indexed =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-map-indexed (lambda (index item) (- item index)) '(1 2 3 4))
+  ⇒ (1 1 1 1)
+  (--map-indexed (- it it-index) '(1 2 3 4))
+  ⇒ (1 1 1 1)
+  (-map-indexed #'* '(1 2 3 4))
+  ⇒ (0 2 6 12)
+#+END_SRC
+
+**** -annotate =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-annotate '1+ '(1 2 3))
+  ⇒ ((2 . 1) (3 . 2) (4 . 3))
+  (-annotate 'length '(("h" "e" "l" "l" "o") ("hello" "world")))
+  ⇒ ((5 "h" "e" "l" "l" "o") (2 "hello" "world"))
+  (--annotate (< 1 it) '(0 1 2 3))
+  ⇒ ((nil . 0) (nil . 1) (t . 2) (t . 3))
+#+END_SRC
+
+**** -splice =(pred fn list)=
+
+#+BEGIN_SRC elisp
+  (-splice 'even? (lambda (x) (list x x)) '(1 2 3 4))
+  ⇒ (1 2 2 3 4 4)
+  (--splice 't (list it it) '(1 2 3 4))
+  ⇒ (1 1 2 2 3 3 4 4)
+  (--splice (equal it :magic) '((list of) (magical) (code)) '((foo) (bar) :magic (baz)))
+  ⇒ ((foo) (bar) (list of) (magical) (code) (baz))
+#+END_SRC
+
+**** -splice-list =(pred new-list list)=
+
+#+BEGIN_SRC elisp
+  (-splice-list 'keywordp '(a b c) '(1 :foo 2))
+  ⇒ (1 a b c 2)
+  (-splice-list 'keywordp nil '(1 :foo 2))
+  ⇒ (1 2)
+  (--splice-list (keywordp it) '(a b c) '(1 :foo 2))
+  ⇒ (1 a b c 2)
+#+END_SRC
+
+**** -mapcat =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-mapcat 'list '(1 2 3))
+  ⇒ (1 2 3)
+  (-mapcat (lambda (item) (list 0 item)) '(1 2 3))
+  ⇒ (0 1 0 2 0 3)
+  (--mapcat (list 0 it) '(1 2 3))
+  ⇒ (0 1 0 2 0 3)
+#+END_SRC
+
+**** -copy =(list)=
+
+#+BEGIN_SRC elisp
+  (-copy '(1 2 3))
+  ⇒ (1 2 3)
+  (let ((a '(1 2 3))) (eq a (-copy a)))
+  ⇒ nil
+#+END_SRC
+
+*** Sublist selection
+
+**** -filter =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-filter (lambda (num) (= 0 (% num 2))) '(1 2 3 4))
+  ⇒ (2 4)
+  (-filter #'natnump '(-2 -1 0 1 2))
+  ⇒ (0 1 2)
+  (--filter (= 0 (% it 2)) '(1 2 3 4))
+  ⇒ (2 4)
+#+END_SRC
+
+**** -remove =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-remove (lambda (num) (= 0 (% num 2))) '(1 2 3 4))
+  ⇒ (1 3)
+  (-remove #'natnump '(-2 -1 0 1 2))
+  ⇒ (-2 -1)
+  (--remove (= 0 (% it 2)) '(1 2 3 4))
+  ⇒ (1 3)
+#+END_SRC
+
+**** -remove-first =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-remove-first #'natnump '(-2 -1 0 1 2))
+  ⇒ (-2 -1 1 2)
+  (-remove-first #'stringp '(1 2 "first" "second"))
+  ⇒ (1 2 "second")
+  (--remove-first (> it 3) '(1 2 3 4 5 6))
+  ⇒ (1 2 3 5 6)
+#+END_SRC
+
+**** -remove-last =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-remove-last #'natnump '(1 3 5 4 7 8 10 -11))
+  ⇒ (1 3 5 4 7 8 -11)
+  (-remove-last #'stringp '(1 2 "last" "second"))
+  ⇒ (1 2 "last")
+  (--remove-last (> it 3) '(1 2 3 4 5 6 7 8 9 10))
+  ⇒ (1 2 3 4 5 6 7 8 9)
+#+END_SRC
+
+**** -remove-item =(item list)=
+
+#+BEGIN_SRC elisp
+  (-remove-item 3 '(1 2 3 2 3 4 5 3))
+  ⇒ (1 2 2 4 5)
+  (-remove-item 'foo '(foo bar baz foo))
+  ⇒ (bar baz)
+  (-remove-item "bob" '("alice" "bob" "eve" "bob"))
+  ⇒ ("alice" "eve")
+#+END_SRC
+
+**** -non-nil =(list)=
+
+#+BEGIN_SRC elisp
+  (-non-nil '(nil 1 nil 2 nil nil 3 4 nil 5 nil))
+  ⇒ (1 2 3 4 5)
+  (-non-nil '((nil)))
+  ⇒ ((nil))
+  (-non-nil ())
+  ⇒ ()
+#+END_SRC
+
+**** -slice =(list from &optional to step)=
+
+#+BEGIN_SRC elisp
+  (-slice '(1 2 3 4 5) 1)
+  ⇒ (2 3 4 5)
+  (-slice '(1 2 3 4 5) 0 3)
+  ⇒ (1 2 3)
+  (-slice '(1 2 3 4 5 6 7 8 9) 1 -1 2)
+  ⇒ (2 4 6 8)
+#+END_SRC
+
+**** -take =(n list)=
+
+#+BEGIN_SRC elisp
+  (-take 3 '(1 2 3 4 5))
+  ⇒ (1 2 3)
+  (-take 17 '(1 2 3 4 5))
+  ⇒ (1 2 3 4 5)
+  (-take 0 '(1 2 3 4 5))
+  ⇒ ()
+#+END_SRC
+
+**** -take-last =(n list)=
+
+#+BEGIN_SRC elisp
+  (-take-last 3 '(1 2 3 4 5))
+  ⇒ (3 4 5)
+  (-take-last 17 '(1 2 3 4 5))
+  ⇒ (1 2 3 4 5)
+  (-take-last 1 '(1 2 3 4 5))
+  ⇒ (5)
+#+END_SRC
+
+**** -drop =(n list)=
+
+#+BEGIN_SRC elisp
+  (-drop 3 '(1 2 3 4 5))
+  ⇒ (4 5)
+  (-drop 17 '(1 2 3 4 5))
+  ⇒ ()
+  (-drop 0 '(1 2 3 4 5))
+  ⇒ (1 2 3 4 5)
+#+END_SRC
+
+**** -drop-last =(n list)=
+
+#+BEGIN_SRC elisp
+  (-drop-last 3 '(1 2 3 4 5))
+  ⇒ (1 2)
+  (-drop-last 17 '(1 2 3 4 5))
+  ⇒ ()
+  (-drop-last 0 '(1 2 3 4 5))
+  ⇒ (1 2 3 4 5)
+#+END_SRC
+
+**** -take-while =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-take-while #'even? '(1 2 3 4))
+  ⇒ ()
+  (-take-while #'even? '(2 4 5 6))
+  ⇒ (2 4)
+  (--take-while (< it 4) '(1 2 3 4 3 2 1))
+  ⇒ (1 2 3)
+#+END_SRC
+
+**** -drop-while =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-drop-while #'even? '(1 2 3 4))
+  ⇒ (1 2 3 4)
+  (-drop-while #'even? '(2 4 5 6))
+  ⇒ (5 6)
+  (--drop-while (< it 4) '(1 2 3 4 3 2 1))
+  ⇒ (4 3 2 1)
+#+END_SRC
+
+**** -select-by-indices =(indices list)=
+
+#+BEGIN_SRC elisp
+  (-select-by-indices '(4 10 2 3 6) '("v" "e" "l" "o" "c" "i" "r" "a" "p" "t" "o" "r"))
+  ⇒ ("c" "o" "l" "o" "r")
+  (-select-by-indices '(2 1 0) '("a" "b" "c"))
+  ⇒ ("c" "b" "a")
+  (-select-by-indices '(0 1 2 0 1 3 3 1) '("f" "a" "r" "l"))
+  ⇒ ("f" "a" "r" "f" "a" "l" "l" "a")
+#+END_SRC
+
+**** -select-columns =(columns table)=
+
+#+BEGIN_SRC elisp
+  (-select-columns '(0 2) '((1 2 3) (a b c) (:a :b :c)))
+  ⇒ ((1 3) (a c) (:a :c))
+  (-select-columns '(1) '((1 2 3) (a b c) (:a :b :c)))
+  ⇒ ((2) (b) (:b))
+  (-select-columns nil '((1 2 3) (a b c) (:a :b :c)))
+  ⇒ (nil nil nil)
+#+END_SRC
+
+**** -select-column =(column table)=
+
+#+BEGIN_SRC elisp
+  (-select-column 1 '((1 2 3) (a b c) (:a :b :c)))
+  ⇒ (2 b :b)
+#+END_SRC
+
+*** List to list
+
+**** -keep =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-keep #'cdr '((1 2 3) (4 5) (6)))
+  ⇒ ((2 3) (5))
+  (-keep (lambda (n) (and (> n 3) (* 10 n))) '(1 2 3 4 5 6))
+  ⇒ (40 50 60)
+  (--keep (and (> it 3) (* 10 it)) '(1 2 3 4 5 6))
+  ⇒ (40 50 60)
+#+END_SRC
+
+**** -concat =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (-concat '(1))
+  ⇒ (1)
+  (-concat '(1) '(2))
+  ⇒ (1 2)
+  (-concat '(1) '(2 3) '(4))
+  ⇒ (1 2 3 4)
+#+END_SRC
+
+**** -flatten =(list)=
+
+#+BEGIN_SRC elisp
+  (-flatten '((1)))
+  ⇒ (1)
+  (-flatten '((1 (2 3) (((4 (5)))))))
+  ⇒ (1 2 3 4 5)
+  (-flatten '(1 2 (3 . 4)))
+  ⇒ (1 2 (3 . 4))
+#+END_SRC
+
+**** -flatten-n =(num list)=
+
+#+BEGIN_SRC elisp
+  (-flatten-n 1 '((1 2) ((3 4) ((5 6)))))
+  ⇒ (1 2 (3 4) ((5 6)))
+  (-flatten-n 2 '((1 2) ((3 4) ((5 6)))))
+  ⇒ (1 2 3 4 (5 6))
+  (-flatten-n 3 '((1 2) ((3 4) ((5 6)))))
+  ⇒ (1 2 3 4 5 6)
+#+END_SRC
+
+**** -replace =(old new list)=
+
+#+BEGIN_SRC elisp
+  (-replace 1 "1" '(1 2 3 4 3 2 1))
+  ⇒ ("1" 2 3 4 3 2 "1")
+  (-replace "foo" "bar" '("a" "nice" "foo" "sentence" "about" "foo"))
+  ⇒ ("a" "nice" "bar" "sentence" "about" "bar")
+  (-replace 1 2 nil)
+  ⇒ nil
+#+END_SRC
+
+**** -replace-last =(old new list)=
+
+#+BEGIN_SRC elisp
+  (-replace-last 1 "1" '(1 2 3 4 3 2 1))
+  ⇒ (1 2 3 4 3 2 "1")
+  (-replace-last "foo" "bar" '("a" "nice" "foo" "sentence" "about" "foo"))
+  ⇒ ("a" "nice" "foo" "sentence" "about" "bar")
+  (-replace-last 1 2 nil)
+  ⇒ nil
+#+END_SRC
+
+**** -insert-at =(n x list)=
+
+#+BEGIN_SRC elisp
+  (-insert-at 1 'x '(a b c))
+  ⇒ (a x b c)
+  (-insert-at 12 'x '(a b c))
+  ⇒ (a b c x)
+#+END_SRC
+
+**** -replace-at =(n x list)=
+
+#+BEGIN_SRC elisp
+  (-replace-at 0 9 '(0 1 2 3 4 5))
+  ⇒ (9 1 2 3 4 5)
+  (-replace-at 1 9 '(0 1 2 3 4 5))
+  ⇒ (0 9 2 3 4 5)
+  (-replace-at 4 9 '(0 1 2 3 4 5))
+  ⇒ (0 1 2 3 9 5)
+#+END_SRC
+
+**** -update-at =(n func list)=
+
+#+BEGIN_SRC elisp
+  (-update-at 0 (lambda (x) (+ x 9)) '(0 1 2 3 4 5))
+  ⇒ (9 1 2 3 4 5)
+  (-update-at 1 (lambda (x) (+ x 8)) '(0 1 2 3 4 5))
+  ⇒ (0 9 2 3 4 5)
+  (--update-at 2 (length it) '("foo" "bar" "baz" "quux"))
+  ⇒ ("foo" "bar" 3 "quux")
+#+END_SRC
+
+**** -remove-at =(n list)=
+
+#+BEGIN_SRC elisp
+  (-remove-at 0 '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("1" "2" "3" "4" "5")
+  (-remove-at 1 '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("0" "2" "3" "4" "5")
+  (-remove-at 2 '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("0" "1" "3" "4" "5")
+#+END_SRC
+
+**** -remove-at-indices =(indices list)=
+
+#+BEGIN_SRC elisp
+  (-remove-at-indices '(0) '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("1" "2" "3" "4" "5")
+  (-remove-at-indices '(0 2 4) '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("1" "3" "5")
+  (-remove-at-indices '(0 5) '("0" "1" "2" "3" "4" "5"))
+  ⇒ ("1" "2" "3" "4")
+#+END_SRC
+
+*** Reductions
+
+**** -reduce-from =(fn init list)=
+
+#+BEGIN_SRC elisp
+  (-reduce-from #'- 10 '(1 2 3))
+  ⇒ 4
+  (-reduce-from #'list 10 '(1 2 3))
+  ⇒ (((10 1) 2) 3)
+  (--reduce-from (concat acc " " it) "START" '("a" "b" "c"))
+  ⇒ "START a b c"
+#+END_SRC
+
+**** -reduce-r-from =(fn init list)=
+
+#+BEGIN_SRC elisp
+  (-reduce-r-from #'- 10 '(1 2 3))
+  ⇒ -8
+  (-reduce-r-from #'list 10 '(1 2 3))
+  ⇒ (1 (2 (3 10)))
+  (--reduce-r-from (concat it " " acc) "END" '("a" "b" "c"))
+  ⇒ "a b c END"
+#+END_SRC
+
+**** -reduce =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-reduce #'- '(1 2 3 4))
+  ⇒ -8
+  (-reduce #'list '(1 2 3 4))
+  ⇒ (((1 2) 3) 4)
+  (--reduce (format "%s-%d" acc it) '(1 2 3))
+  ⇒ "1-2-3"
+#+END_SRC
+
+**** -reduce-r =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-reduce-r #'- '(1 2 3 4))
+  ⇒ -2
+  (-reduce-r #'list '(1 2 3 4))
+  ⇒ (1 (2 (3 4)))
+  (--reduce-r (format "%s-%d" acc it) '(1 2 3))
+  ⇒ "3-2-1"
+#+END_SRC
+
+**** -reductions-from =(fn init list)=
+
+#+BEGIN_SRC elisp
+  (-reductions-from #'max 0 '(2 1 4 3))
+  ⇒ (0 2 2 4 4)
+  (-reductions-from #'* 1 '(1 2 3 4))
+  ⇒ (1 1 2 6 24)
+  (--reductions-from (format "(FN %s %d)" acc it) "INIT" '(1 2 3))
+  ⇒ ("INIT" "(FN INIT 1)" "(FN (FN INIT 1) 2)" "(FN (FN (FN INIT 1) 2) 3)")
+#+END_SRC
+
+**** -reductions-r-from =(fn init list)=
+
+#+BEGIN_SRC elisp
+  (-reductions-r-from #'max 0 '(2 1 4 3))
+  ⇒ (4 4 4 3 0)
+  (-reductions-r-from #'* 1 '(1 2 3 4))
+  ⇒ (24 24 12 4 1)
+  (--reductions-r-from (format "(FN %d %s)" it acc) "INIT" '(1 2 3))
+  ⇒ ("(FN 1 (FN 2 (FN 3 INIT)))" "(FN 2 (FN 3 INIT))" "(FN 3 INIT)" "INIT")
+#+END_SRC
+
+**** -reductions =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-reductions #'+ '(1 2 3 4))
+  ⇒ (1 3 6 10)
+  (-reductions #'* '(1 2 3 4))
+  ⇒ (1 2 6 24)
+  (--reductions (format "(FN %s %d)" acc it) '(1 2 3))
+  ⇒ (1 "(FN 1 2)" "(FN (FN 1 2) 3)")
+#+END_SRC
+
+**** -reductions-r =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-reductions-r #'+ '(1 2 3 4))
+  ⇒ (10 9 7 4)
+  (-reductions-r #'* '(1 2 3 4))
+  ⇒ (24 24 12 4)
+  (--reductions-r (format "(FN %d %s)" it acc) '(1 2 3))
+  ⇒ ("(FN 1 (FN 2 3))" "(FN 2 3)" 3)
+#+END_SRC
+
+**** -count =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-count 'even? '(1 2 3 4 5))
+  ⇒ 2
+  (--count (< it 4) '(1 2 3 4))
+  ⇒ 3
+#+END_SRC
+
+**** -sum =(list)=
+
+#+BEGIN_SRC elisp
+  (-sum ())
+  ⇒ 0
+  (-sum '(1))
+  ⇒ 1
+  (-sum '(1 2 3 4))
+  ⇒ 10
+#+END_SRC
+
+**** -running-sum =(list)=
+
+#+BEGIN_SRC elisp
+  (-running-sum '(1 2 3 4))
+  ⇒ (1 3 6 10)
+  (-running-sum '(1))
+  ⇒ (1)
+  (-running-sum ())
+  error→ Wrong type argument: consp, nil
+#+END_SRC
+
+**** -product =(list)=
+
+#+BEGIN_SRC elisp
+  (-product ())
+  ⇒ 1
+  (-product '(1))
+  ⇒ 1
+  (-product '(1 2 3 4))
+  ⇒ 24
+#+END_SRC
+
+**** -running-product =(list)=
+
+#+BEGIN_SRC elisp
+  (-running-product '(1 2 3 4))
+  ⇒ (1 2 6 24)
+  (-running-product '(1))
+  ⇒ (1)
+  (-running-product ())
+  error→ Wrong type argument: consp, nil
+#+END_SRC
+
+**** -inits =(list)=
+
+#+BEGIN_SRC elisp
+  (-inits '(1 2 3 4))
+  ⇒ (nil (1) (1 2) (1 2 3) (1 2 3 4))
+  (-inits nil)
+  ⇒ (nil)
+  (-inits '(1))
+  ⇒ (nil (1))
+#+END_SRC
+
+**** -tails =(list)=
+
+#+BEGIN_SRC elisp
+  (-inits '(1 2 3 4))
+  ⇒ (nil (1) (1 2) (1 2 3) (1 2 3 4))
+  (-inits nil)
+  ⇒ (nil)
+  (-inits '(1))
+  ⇒ (nil (1))
+#+END_SRC
+
+**** -common-prefix =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (-common-prefix '(1))
+  ⇒ (1)
+  (-common-prefix '(1 2) '(3 4) '(1 2))
+  ⇒ ()
+  (-common-prefix '(1 2) '(1 2 3) '(1 2 3 4))
+  ⇒ (1 2)
+#+END_SRC
+
+**** -common-suffix =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (-common-suffix '(1))
+  ⇒ (1)
+  (-common-suffix '(1 2) '(3 4) '(1 2))
+  ⇒ ()
+  (-common-suffix '(1 2 3 4) '(2 3 4) '(3 4))
+  ⇒ (3 4)
+#+END_SRC
+
+**** -min =(list)=
+
+#+BEGIN_SRC elisp
+  (-min '(0))
+  ⇒ 0
+  (-min '(3 2 1))
+  ⇒ 1
+  (-min '(1 2 3))
+  ⇒ 1
+#+END_SRC
+
+**** -min-by =(comparator list)=
+
+#+BEGIN_SRC elisp
+  (-min-by '> '(4 3 6 1))
+  ⇒ 1
+  (--min-by (> (car it) (car other)) '((1 2 3) (2) (3 2)))
+  ⇒ (1 2 3)
+  (--min-by (> (length it) (length other)) '((1 2 3) (2) (3 2)))
+  ⇒ (2)
+#+END_SRC
+
+**** -max =(list)=
+
+#+BEGIN_SRC elisp
+  (-max '(0))
+  ⇒ 0
+  (-max '(3 2 1))
+  ⇒ 3
+  (-max '(1 2 3))
+  ⇒ 3
+#+END_SRC
+
+**** -max-by =(comparator list)=
+
+#+BEGIN_SRC elisp
+  (-max-by '> '(4 3 6 1))
+  ⇒ 6
+  (--max-by (> (car it) (car other)) '((1 2 3) (2) (3 2)))
+  ⇒ (3 2)
+  (--max-by (> (length it) (length other)) '((1 2 3) (2) (3 2)))
+  ⇒ (1 2 3)
+#+END_SRC
+
+*** Unfolding
+
+**** -iterate =(fun init n)=
+
+#+BEGIN_SRC elisp
+  (-iterate #'1+ 1 10)
+  ⇒ (1 2 3 4 5 6 7 8 9 10)
+  (-iterate (lambda (x) (+ x x)) 2 5)
+  ⇒ (2 4 8 16 32)
+  (--iterate (* it it) 2 5)
+  ⇒ (2 4 16 256 65536)
+#+END_SRC
+
+**** -unfold =(fun seed)=
+
+#+BEGIN_SRC elisp
+  (-unfold (lambda (x) (unless (= x 0) (cons x (1- x)))) 10)
+  ⇒ (10 9 8 7 6 5 4 3 2 1)
+  (--unfold (when it (cons it (cdr it))) '(1 2 3 4))
+  ⇒ ((1 2 3 4) (2 3 4) (3 4) (4))
+  (--unfold (when it (cons it (butlast it))) '(1 2 3 4))
+  ⇒ ((1 2 3 4) (1 2 3) (1 2) (1))
+#+END_SRC
+
+*** Predicates
+
+**** -some =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-some #'stringp '(1 "2" 3))
+  ⇒ t
+  (--some (string-match-p "x" it) '("foo" "axe" "xor"))
+  ⇒ 1
+  (--some (= it-index 3) '(0 1 2))
+  ⇒ nil
+#+END_SRC
+
+**** -every =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-every #'numberp '(1 2 3))
+  ⇒ t
+  (--every (string-match-p "x" it) '("axe" "xor"))
+  ⇒ 0
+  (--every (= it it-index) '(0 1 3))
+  ⇒ nil
+#+END_SRC
+
+**** -any? =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-any? #'numberp '(nil 0 t))
+  ⇒ t
+  (-any? #'numberp '(nil t t))
+  ⇒ nil
+  (-any? #'null '(1 3 5))
+  ⇒ nil
+#+END_SRC
+
+**** -all? =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-all? #'numberp '(1 2 3))
+  ⇒ t
+  (-all? #'numberp '(2 t 6))
+  ⇒ nil
+  (--all? (= 0 (% it 2)) '(2 4 6))
+  ⇒ t
+#+END_SRC
+
+**** -none? =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-none? 'even? '(1 2 3))
+  ⇒ nil
+  (-none? 'even? '(1 3 5))
+  ⇒ t
+  (--none? (= 0 (% it 2)) '(1 2 3))
+  ⇒ nil
+#+END_SRC
+
+**** -only-some? =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-only-some? 'even? '(1 2 3))
+  ⇒ t
+  (-only-some? 'even? '(1 3 5))
+  ⇒ nil
+  (-only-some? 'even? '(2 4 6))
+  ⇒ nil
+#+END_SRC
+
+**** -contains? =(list element)=
+
+#+BEGIN_SRC elisp
+  (-contains? '(1 2 3) 1)
+  ⇒ t
+  (-contains? '(1 2 3) 2)
+  ⇒ t
+  (-contains? '(1 2 3) 4)
+  ⇒ nil
+#+END_SRC
+
+**** -same-items? =(list list2)=
+
+#+BEGIN_SRC elisp
+  (-same-items? '(1 2 3) '(1 2 3))
+  ⇒ t
+  (-same-items? '(1 2 3) '(3 2 1))
+  ⇒ t
+  (-same-items? '(1 2 3) '(1 2 3 4))
+  ⇒ nil
+#+END_SRC
+
+**** -is-prefix? =(prefix list)=
+
+#+BEGIN_SRC elisp
+  (-is-prefix? '(1 2 3) '(1 2 3 4 5))
+  ⇒ t
+  (-is-prefix? '(1 2 3 4 5) '(1 2 3))
+  ⇒ nil
+  (-is-prefix? '(1 3) '(1 2 3 4 5))
+  ⇒ nil
+#+END_SRC
+
+**** -is-suffix? =(suffix list)=
+
+#+BEGIN_SRC elisp
+  (-is-suffix? '(3 4 5) '(1 2 3 4 5))
+  ⇒ t
+  (-is-suffix? '(1 2 3 4 5) '(3 4 5))
+  ⇒ nil
+  (-is-suffix? '(3 5) '(1 2 3 4 5))
+  ⇒ nil
+#+END_SRC
+
+**** -is-infix? =(infix list)=
+
+#+BEGIN_SRC elisp
+  (-is-infix? '(1 2 3) '(1 2 3 4 5))
+  ⇒ t
+  (-is-infix? '(2 3 4) '(1 2 3 4 5))
+  ⇒ t
+  (-is-infix? '(3 4 5) '(1 2 3 4 5))
+  ⇒ t
+#+END_SRC
+
+**** -cons-pair? =(obj)=
+
+#+BEGIN_SRC elisp
+  (-cons-pair? '(1 . 2))
+  ⇒ t
+  (-cons-pair? '(1 2))
+  ⇒ nil
+  (-cons-pair? '(1))
+  ⇒ nil
+#+END_SRC
+
+*** Partitioning
+
+**** -split-at =(n list)=
+
+#+BEGIN_SRC elisp
+  (-split-at 3 '(1 2 3 4 5))
+  ⇒ ((1 2 3) (4 5))
+  (-split-at 17 '(1 2 3 4 5))
+  ⇒ ((1 2 3 4 5) nil)
+  (-split-at 0 '(1 2 3 4 5))
+  ⇒ (nil (1 2 3 4 5))
+#+END_SRC
+
+**** -split-with =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-split-with 'even? '(1 2 3 4))
+  ⇒ (nil (1 2 3 4))
+  (-split-with 'even? '(2 4 5 6))
+  ⇒ ((2 4) (5 6))
+  (--split-with (< it 4) '(1 2 3 4 3 2 1))
+  ⇒ ((1 2 3) (4 3 2 1))
+#+END_SRC
+
+**** -split-on =(item list)=
+
+#+BEGIN_SRC elisp
+  (-split-on '| '(Nil | Leaf a | Node [Tree a]))
+  ⇒ ((Nil) (Leaf a) (Node [Tree a]))
+  (-split-on :endgroup '("a" "b" :endgroup "c" :endgroup "d" "e"))
+  ⇒ (("a" "b") ("c") ("d" "e"))
+  (-split-on :endgroup '("a" "b" :endgroup :endgroup "d" "e"))
+  ⇒ (("a" "b") ("d" "e"))
+#+END_SRC
+
+**** -split-when =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-split-when 'even? '(1 2 3 4 5 6))
+  ⇒ ((1) (3) (5))
+  (-split-when 'even? '(1 2 3 4 6 8 9))
+  ⇒ ((1) (3) (9))
+  (--split-when (memq it '(&optional &rest)) '(a b &optional c d &rest args))
+  ⇒ ((a b) (c d) (args))
+#+END_SRC
+
+**** -separate =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-separate (lambda (num) (= 0 (% num 2))) '(1 2 3 4 5 6 7))
+  ⇒ ((2 4 6) (1 3 5 7))
+  (--separate (< it 5) '(3 7 5 9 3 2 1 4 6))
+  ⇒ ((3 3 2 1 4) (7 5 9 6))
+  (-separate 'cdr '((1 2) (1) (1 2 3) (4)))
+  ⇒ (((1 2) (1 2 3)) ((1) (4)))
+#+END_SRC
+
+**** -partition =(n list)=
+
+#+BEGIN_SRC elisp
+  (-partition 2 '(1 2 3 4 5 6))
+  ⇒ ((1 2) (3 4) (5 6))
+  (-partition 2 '(1 2 3 4 5 6 7))
+  ⇒ ((1 2) (3 4) (5 6))
+  (-partition 3 '(1 2 3 4 5 6 7))
+  ⇒ ((1 2 3) (4 5 6))
+#+END_SRC
+
+**** -partition-all =(n list)=
+
+#+BEGIN_SRC elisp
+  (-partition-all 2 '(1 2 3 4 5 6))
+  ⇒ ((1 2) (3 4) (5 6))
+  (-partition-all 2 '(1 2 3 4 5 6 7))
+  ⇒ ((1 2) (3 4) (5 6) (7))
+  (-partition-all 3 '(1 2 3 4 5 6 7))
+  ⇒ ((1 2 3) (4 5 6) (7))
+#+END_SRC
+
+**** -partition-in-steps =(n step list)=
+
+#+BEGIN_SRC elisp
+  (-partition-in-steps 2 1 '(1 2 3 4))
+  ⇒ ((1 2) (2 3) (3 4))
+  (-partition-in-steps 3 2 '(1 2 3 4))
+  ⇒ ((1 2 3))
+  (-partition-in-steps 3 2 '(1 2 3 4 5))
+  ⇒ ((1 2 3) (3 4 5))
+#+END_SRC
+
+**** -partition-all-in-steps =(n step list)=
+
+#+BEGIN_SRC elisp
+  (-partition-all-in-steps 2 1 '(1 2 3 4))
+  ⇒ ((1 2) (2 3) (3 4) (4))
+  (-partition-all-in-steps 3 2 '(1 2 3 4))
+  ⇒ ((1 2 3) (3 4))
+  (-partition-all-in-steps 3 2 '(1 2 3 4 5))
+  ⇒ ((1 2 3) (3 4 5) (5))
+#+END_SRC
+
+**** -partition-by =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-partition-by 'even? ())
+  ⇒ ()
+  (-partition-by 'even? '(1 1 2 2 2 3 4 6 8))
+  ⇒ ((1 1) (2 2 2) (3) (4 6 8))
+  (--partition-by (< it 3) '(1 2 3 4 3 2 1))
+  ⇒ ((1 2) (3 4 3) (2 1))
+#+END_SRC
+
+**** -partition-by-header =(fn list)=
+
+#+BEGIN_SRC elisp
+  (--partition-by-header (= it 1) '(1 2 3 1 2 1 2 3 4))
+  ⇒ ((1 2 3) (1 2) (1 2 3 4))
+  (--partition-by-header (> it 0) '(1 2 0 1 0 1 2 3 0))
+  ⇒ ((1 2 0) (1 0) (1 2 3 0))
+  (-partition-by-header 'even? '(2 1 1 1 4 1 3 5 6 6 1))
+  ⇒ ((2 1 1 1) (4 1 3 5) (6 6 1))
+#+END_SRC
+
+**** -partition-after-pred =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-partition-after-pred #'booleanp ())
+  ⇒ ()
+  (-partition-after-pred #'booleanp '(t t))
+  ⇒ ((t) (t))
+  (-partition-after-pred #'booleanp '(0 0 t t 0 t))
+  ⇒ ((0 0 t) (t) (0 t))
+#+END_SRC
+
+**** -partition-before-pred =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-partition-before-pred #'booleanp ())
+  ⇒ ()
+  (-partition-before-pred #'booleanp '(0 t))
+  ⇒ ((0) (t))
+  (-partition-before-pred #'booleanp '(0 0 t 0 t t))
+  ⇒ ((0 0) (t 0) (t) (t))
+#+END_SRC
+
+**** -partition-before-item =(item list)=
+
+#+BEGIN_SRC elisp
+  (-partition-before-item 3 ())
+  ⇒ ()
+  (-partition-before-item 3 '(1))
+  ⇒ ((1))
+  (-partition-before-item 3 '(3))
+  ⇒ ((3))
+#+END_SRC
+
+**** -partition-after-item =(item list)=
+
+#+BEGIN_SRC elisp
+  (-partition-after-item 3 ())
+  ⇒ ()
+  (-partition-after-item 3 '(1))
+  ⇒ ((1))
+  (-partition-after-item 3 '(3))
+  ⇒ ((3))
+#+END_SRC
+
+**** -group-by =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-group-by 'even? ())
+  ⇒ ()
+  (-group-by 'even? '(1 1 2 2 2 3 4 6 8))
+  ⇒ ((nil 1 1 3) (t 2 2 2 4 6 8))
+  (--group-by (car (split-string it "/")) '("a/b" "c/d" "a/e"))
+  ⇒ (("a" "a/b" "a/e") ("c" "c/d"))
+#+END_SRC
+
+*** Indexing
+
+**** -elem-index =(elem list)=
+
+#+BEGIN_SRC elisp
+  (-elem-index 2 '(6 7 8 2 3 4))
+  ⇒ 3
+  (-elem-index "bar" '("foo" "bar" "baz"))
+  ⇒ 1
+  (-elem-index '(1 2) '((3) (5 6) (1 2) nil))
+  ⇒ 2
+#+END_SRC
+
+**** -elem-indices =(elem list)=
+
+#+BEGIN_SRC elisp
+  (-elem-indices 2 '(6 7 8 2 3 4 2 1))
+  ⇒ (3 6)
+  (-elem-indices "bar" '("foo" "bar" "baz"))
+  ⇒ (1)
+  (-elem-indices '(1 2) '((3) (1 2) (5 6) (1 2) nil))
+  ⇒ (1 3)
+#+END_SRC
+
+**** -find-index =(pred list)=
+
+#+BEGIN_SRC elisp
+  (*note -first::).
+
+  (-find-index 'even? '(2 4 1 6 3 3 5 8))
+  ⇒ 0
+  (--find-index (< 5 it) '(2 4 1 6 3 3 5 8))
+  ⇒ 3
+  (-find-index (-partial 'string-lessp "baz") '("bar" "foo" "baz"))
+  ⇒ 1
+#+END_SRC
+
+**** -find-last-index =(pred list)=
+
+#+BEGIN_SRC elisp
+  (*note -last::).
+
+  (-find-last-index 'even? '(2 4 1 6 3 3 5 8))
+  ⇒ 7
+  (--find-last-index (< 5 it) '(2 7 1 6 3 8 5 2))
+  ⇒ 5
+  (-find-last-index (-partial 'string-lessp "baz") '("q" "foo" "baz"))
+  ⇒ 1
+#+END_SRC
+
+**** -find-indices =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-find-indices 'even? '(2 4 1 6 3 3 5 8))
+  ⇒ (0 1 3 7)
+  (--find-indices (< 5 it) '(2 4 1 6 3 3 5 8))
+  ⇒ (3 7)
+  (-find-indices (-partial 'string-lessp "baz") '("bar" "foo" "baz"))
+  ⇒ (1)
+#+END_SRC
+
+**** -grade-up =(comparator list)=
+
+#+BEGIN_SRC elisp
+  (-grade-up #'< '(3 1 4 2 1 3 3))
+  ⇒ (1 4 3 0 5 6 2)
+  (let ((l '(3 1 4 2 1 3 3))) (-select-by-indices (-grade-up #'< l) l))
+  ⇒ (1 1 2 3 3 3 4)
+#+END_SRC
+
+**** -grade-down =(comparator list)=
+
+#+BEGIN_SRC elisp
+  (-grade-down #'< '(3 1 4 2 1 3 3))
+  ⇒ (2 0 5 6 3 1 4)
+  (let ((l '(3 1 4 2 1 3 3))) (-select-by-indices (-grade-down #'< l) l))
+  ⇒ (4 3 3 3 2 1 1)
+#+END_SRC
+
+*** Set operation
+
+**** -union =(list list2)=
+
+#+BEGIN_SRC elisp
+  (-union '(1 2 3) '(3 4 5))
+  ⇒ (1 2 3 4 5)
+  (-union '(1 2 3 4) ())
+  ⇒ (1 2 3 4)
+  (-union '(1 1 2 2) '(3 2 1))
+  ⇒ (1 1 2 2 3)
+#+END_SRC
+
+**** -difference =(list list2)=
+
+#+BEGIN_SRC elisp
+  (-difference () ())
+  ⇒ ()
+  (-difference '(1 2 3) '(4 5 6))
+  ⇒ (1 2 3)
+  (-difference '(1 2 3 4) '(3 4 5 6))
+  ⇒ (1 2)
+#+END_SRC
+
+**** -intersection =(list list2)=
+
+#+BEGIN_SRC elisp
+  (-intersection () ())
+  ⇒ ()
+  (-intersection '(1 2 3) '(4 5 6))
+  ⇒ ()
+  (-intersection '(1 2 3 4) '(3 4 5 6))
+  ⇒ (3 4)
+#+END_SRC
+
+**** -powerset =(list)=
+
+#+BEGIN_SRC elisp
+  (-powerset ())
+  ⇒ (nil)
+  (-powerset '(x y z))
+  ⇒ ((x y z) (x y) (x z) (x) (y z) (y) (z) nil)
+#+END_SRC
+
+**** -permutations =(list)=
+
+#+BEGIN_SRC elisp
+  (-permutations ())
+  ⇒ (nil)
+  (-permutations '(1 2))
+  ⇒ ((1 2) (2 1))
+  (-permutations '(a b c))
+  ⇒ ((a b c) (a c b) (b a c) (b c a) (c a b) (c b a))
+#+END_SRC
+
+**** -distinct =(list)=
+
+#+BEGIN_SRC elisp
+  (-distinct ())
+  ⇒ ()
+  (-distinct '(1 2 2 4))
+  ⇒ (1 2 4)
+  (-distinct '(t t t))
+  ⇒ (t)
+#+END_SRC
+
+*** Other list operations
+
+**** -rotate =(n list)=
+
+#+BEGIN_SRC elisp
+  (left if N is negative).  The
+  time complexity is O(n).
+
+  (-rotate 3 '(1 2 3 4 5 6 7))
+  ⇒ (5 6 7 1 2 3 4)
+  (-rotate -3 '(1 2 3 4 5 6 7))
+  ⇒ (4 5 6 7 1 2 3)
+  (-rotate 16 '(1 2 3 4 5 6 7))
+  ⇒ (6 7 1 2 3 4 5)
+#+END_SRC
+
+**** -repeat =(n x)=
+
+#+BEGIN_SRC elisp
+  (-repeat 3 :a)
+  ⇒ (:a :a :a)
+  (-repeat 1 :a)
+  ⇒ (:a)
+  (-repeat 0 :a)
+  ⇒ nil
+#+END_SRC
+
+**** -cons* =(&rest args)=
+
+#+BEGIN_SRC elisp
+  (-cons* 1 2)
+  ⇒ (1 . 2)
+  (-cons* 1 2 3)
+  ⇒ (1 2 . 3)
+  (-cons* 1)
+  ⇒ 1
+#+END_SRC
+
+**** -snoc =(list elem &rest elements)=
+
+#+BEGIN_SRC elisp
+  (-snoc '(1 2 3) 4)
+  ⇒ (1 2 3 4)
+  (-snoc '(1 2 3) 4 5 6)
+  ⇒ (1 2 3 4 5 6)
+  (-snoc '(1 2 3) '(4 5 6))
+  ⇒ (1 2 3 (4 5 6))
+#+END_SRC
+
+**** -interpose =(sep list)=
+
+#+BEGIN_SRC elisp
+  (-interpose "-" ())
+  ⇒ ()
+  (-interpose "-" '("a"))
+  ⇒ ("a")
+  (-interpose "-" '("a" "b" "c"))
+  ⇒ ("a" "-" "b" "-" "c")
+#+END_SRC
+
+**** -interleave =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (-interleave '(1 2) '("a" "b"))
+  ⇒ (1 "a" 2 "b")
+  (-interleave '(1 2) '("a" "b") '("A" "B"))
+  ⇒ (1 "a" "A" 2 "b" "B")
+  (-interleave '(1 2 3) '("a" "b"))
+  ⇒ (1 "a" 2 "b")
+#+END_SRC
+
+**** -iota =(count &optional start step)=
+
+#+BEGIN_SRC elisp
+  (-iota 6)
+  ⇒ (0 1 2 3 4 5)
+  (-iota 4 2.5 -2)
+  ⇒ (2.5 0.5 -1.5 -3.5)
+  (-iota -1)
+  error→ Wrong type argument: natnump, -1
+#+END_SRC
+
+**** -zip-with =(fn list1 list2)=
+
+#+BEGIN_SRC elisp
+  (-zip-with '+ '(1 2 3) '(4 5 6))
+  ⇒ (5 7 9)
+  (-zip-with 'cons '(1 2 3) '(4 5 6))
+  ⇒ ((1 . 4) (2 . 5) (3 . 6))
+  (--zip-with (concat it " and " other) '("Batman" "Jekyll") '("Robin" "Hyde"))
+  ⇒ ("Batman and Robin" "Jekyll and Hyde")
+#+END_SRC
+
+**** -zip =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (*note -zip-lists::) if you need the return value
+  to always be a list of lists.
+
+  Alias: ‘-zip-pair’
+
+  See also: ‘-zip-lists’ (*note -zip-lists::)
+
+  (-zip '(1 2 3) '(4 5 6))
+  ⇒ ((1 . 4) (2 . 5) (3 . 6))
+  (-zip '(1 2 3) '(4 5 6 7))
+  ⇒ ((1 . 4) (2 . 5) (3 . 6))
+  (-zip '(1 2) '(3 4 5) '(6))
+  ⇒ ((1 3 6))
+#+END_SRC
+
+**** -zip-lists =(&rest lists)=
+
+#+BEGIN_SRC elisp
+  (*note -zip::)
+
+  (-zip-lists '(1 2 3) '(4 5 6))
+  ⇒ ((1 4) (2 5) (3 6))
+  (-zip-lists '(1 2 3) '(4 5 6 7))
+  ⇒ ((1 4) (2 5) (3 6))
+  (-zip-lists '(1 2) '(3 4 5) '(6))
+  ⇒ ((1 3 6))
+#+END_SRC
+
+**** -zip-fill =(fill-value &rest lists)=
+
+#+BEGIN_SRC elisp
+  (-zip-fill 0 '(1 2 3 4 5) '(6 7 8 9))
+  ⇒ ((1 . 6) (2 . 7) (3 . 8) (4 . 9) (5 . 0))
+#+END_SRC
+
+**** -unzip =(lists)=
+
+#+BEGIN_SRC elisp
+  (*note -zip::) but takes a list of
+  lists instead of a variable number of arguments, such that
+
+  (-unzip (-zip L1 L2 L3 ...))
+
+  is identity (given that the lists are the same length).
+
+  Note in particular that calling this on a list of two lists will
+  return a list of cons-cells such that the above identity works.
+
+  See also: ‘-zip’ (*note -zip::)
+
+  (-unzip (-zip '(1 2 3) '(a b c) '("e" "f" "g")))
+  ⇒ ((1 2 3) (a b c) ("e" "f" "g"))
+  (-unzip '((1 2) (3 4) (5 6) (7 8) (9 10)))
+  ⇒ ((1 3 5 7 9) (2 4 6 8 10))
+  (-unzip '((1 2) (3 4)))
+  ⇒ ((1 . 3) (2 . 4))
+#+END_SRC
+
+**** -cycle =(list)=
+
+#+BEGIN_SRC elisp
+  (-take 5 (-cycle '(1 2 3)))
+  ⇒ (1 2 3 1 2)
+  (-take 7 (-cycle '(1 "and" 3)))
+  ⇒ (1 "and" 3 1 "and" 3 1)
+  (-zip (-cycle '(1 2 3)) '(1 2))
+  ⇒ ((1 . 1) (2 . 2))
+#+END_SRC
+
+**** -pad =(fill-value &rest lists)=
+
+#+BEGIN_SRC elisp
+  (-pad 0 ())
+  ⇒ (nil)
+  (-pad 0 '(1))
+  ⇒ ((1))
+  (-pad 0 '(1 2 3) '(4 5))
+  ⇒ ((1 2 3) (4 5 0))
+#+END_SRC
+
+**** -table =(fn &rest lists)=
+
+#+BEGIN_SRC elisp
+  (length lists).
+
+  See also: ‘-table-flat’ (*note -table-flat::)
+
+  (-table '* '(1 2 3) '(1 2 3))
+  ⇒ ((1 2 3) (2 4 6) (3 6 9))
+  (-table (lambda (a b) (-sum (-zip-with '* a b))) '((1 2) (3 4)) '((1 3) (2 4)))
+  ⇒ ((7 15) (10 22))
+  (apply '-table 'list (-repeat 3 '(1 2)))
+  ⇒ ((((1 1 1) (2 1 1)) ((1 2 1) (2 2 1))) (((1 1 2) (2 1 2)) ((1 2 2) (2 2 2))))
+#+END_SRC
+
+**** -table-flat =(fn &rest lists)=
+
+#+BEGIN_SRC elisp
+  (-flatten-n (1- (length lists)) (apply ’-table fn lists))
+
+  but the implementation here is much more efficient.
+
+  See also: ‘-flatten-n’ (*note -flatten-n::), ‘-table’ (*note
+							     -table::)
+
+  (-table-flat 'list '(1 2 3) '(a b c))
+  ⇒ ((1 a) (2 a) (3 a) (1 b) (2 b) (3 b) (1 c) (2 c) (3 c))
+  (-table-flat '* '(1 2 3) '(1 2 3))
+  ⇒ (1 2 3 2 4 6 3 6 9)
+  (apply '-table-flat 'list (-repeat 3 '(1 2)))
+  ⇒ ((1 1 1) (2 1 1) (1 2 1) (2 2 1) (1 1 2) (2 1 2) (1 2 2) (2 2 2))
+#+END_SRC
+
+**** -first =(pred list)=
+
+#+BEGIN_SRC elisp
+  (-first #'natnump '(-1 0 1))
+  ⇒ 0
+  (-first #'null '(1 2 3))
+  ⇒ nil
+  (--first (> it 2) '(1 2 3))
+  ⇒ 3
+#+END_SRC
+
+**** -last =(pred list)=
+
+#+BEGIN_SRC elisp
+  (PRED x) is non-nil, else nil.
+
+  (-last 'even? '(1 2 3 4 5 6 3 3 3))
+  ⇒ 6
+  (-last 'even? '(1 3 7 5 9))
+  ⇒ nil
+  (--last (> (length it) 3) '("a" "looong" "word" "and" "short" "one"))
+  ⇒ "short"
+#+END_SRC
+
+**** -first-item =(list)=
+
+#+BEGIN_SRC elisp
+  (*note -second-item::), ‘-last-item’
+  (*note -last-item::).
+
+  (-first-item '(1 2 3))
+  ⇒ 1
+  (-first-item nil)
+  ⇒ nil
+  (let ((list (list 1 2 3))) (setf (-first-item list) 5) list)
+  ⇒ (5 2 3)
+#+END_SRC
+
+**** -second-item =(list)=
+
+#+BEGIN_SRC elisp
+  (*note -third-item::).
+
+  (-second-item '(1 2 3))
+  ⇒ 2
+  (-second-item nil)
+  ⇒ nil
+#+END_SRC
+
+**** -third-item =(list)=
+
+#+BEGIN_SRC elisp
+  (*note -fourth-item::).
+
+  (-third-item '(1 2 3))
+  ⇒ 3
+  (-third-item nil)
+  ⇒ nil
+#+END_SRC
+
+**** -fourth-item =(list)=
+
+#+BEGIN_SRC elisp
+  (*note -fifth-item::).
+
+  (-fourth-item '(1 2 3 4))
+  ⇒ 4
+  (-fourth-item nil)
+  ⇒ nil
+#+END_SRC
+
+**** -fifth-item =(list)=
+
+#+BEGIN_SRC elisp
+  (*note -last-item::).
+
+  (-fifth-item '(1 2 3 4 5))
+  ⇒ 5
+  (-fifth-item nil)
+  ⇒ nil
+#+END_SRC
+
+**** -last-item =(list)=
+
+#+BEGIN_SRC elisp
+  (-last-item '(1 2 3))
+  ⇒ 3
+  (-last-item nil)
+  ⇒ nil
+  (let ((list (list 1 2 3))) (setf (-last-item list) 5) list)
+  ⇒ (1 2 5)
+#+END_SRC
+
+**** -butlast =(list)=
+
+#+BEGIN_SRC elisp
+  (-butlast '(1 2 3))
+  ⇒ (1 2)
+  (-butlast '(1 2))
+  ⇒ (1)
+  (-butlast '(1))
+  ⇒ nil
+#+END_SRC
+
+**** -sort =(comparator list)=
+
+#+BEGIN_SRC elisp
+  (-sort '< '(3 1 2))
+  ⇒ (1 2 3)
+  (-sort '> '(3 1 2))
+  ⇒ (3 2 1)
+  (--sort (< it other) '(3 1 2))
+  ⇒ (1 2 3)
+#+END_SRC
+
+**** -list =(arg)=
+
+#+BEGIN_SRC elisp
+  (not a copy).  Otherwise, return a new list with ARG as its only
+  element.
+
+  Another supported calling convention is (-list &rest ARGS).  In
+  this case, if ARG is not a list, a new list with all of ARGS as
+  elements is returned.  This use is supported for backward
+  compatibility and is otherwise deprecated.
+
+  (-list 1)
+  ⇒ (1)
+  (-list ())
+  ⇒ ()
+  (-list '(1 2 3))
+  ⇒ (1 2 3)
+#+END_SRC
+
+**** -fix =(fn list)=
+
+#+BEGIN_SRC elisp
+  (-fix (lambda (l) (-non-nil (--mapcat (-split-at (/ (length it) 2) it) l)))
+	'((1 2 3)))
+  ⇒ ((1) (2) (3))
+  (let ((l '((starwars scifi)
+	     (jedi starwars warrior))))
+    (--fix (-uniq (--mapcat (cons it (cdr (assq it l))) it))
+	   '(jedi book)))
+  ⇒ (jedi starwars warrior scifi book)
+#+END_SRC
+
+*** Tree operations
+
+**** -tree-seq =(branch children tree)=
+
+#+BEGIN_SRC elisp
+  (-tree-seq 'listp 'identity '(1 (2 3) 4 (5 (6 7))))
+  ⇒ ((1 (2 3) 4 (5 (6 7))) 1 (2 3) 2 3 4 (5 (6 7)) 5 (6 7) 6 7)
+  (-tree-seq 'listp 'reverse '(1 (2 3) 4 (5 (6 7))))
+  ⇒ ((1 (2 3) 4 (5 (6 7))) (5 (6 7)) (6 7) 7 6 5 4 (2 3) 3 2 1)
+  (--tree-seq (vectorp it) (append it nil) [1 [2 3] 4 [5 [6 7]]])
+  ⇒ ([1 [2 3] 4 [5 [6 7]]] 1 [2 3] 2 3 4 [5 [6 7]] 5 [6 7] 6 7)
+#+END_SRC
+
+**** -tree-map =(fn tree)=
+
+#+BEGIN_SRC elisp
+  (-tree-map '1+ '(1 (2 3) (4 (5 6) 7)))
+  ⇒ (2 (3 4) (5 (6 7) 8))
+  (-tree-map '(lambda (x) (cons x (expt 2 x))) '(1 (2 3) 4))
+  ⇒ ((1 . 2) ((2 . 4) (3 . 8)) (4 . 16))
+  (--tree-map (length it) '("<body>" ("<p>" "text" "</p>") "</body>"))
+  ⇒ (6 (3 4 4) 7)
+#+END_SRC
+
+**** -tree-map-nodes =(pred fun tree)=
+
+#+BEGIN_SRC elisp
+  (-tree-map-nodes 'vectorp (lambda (x) (-sum (append x nil))) '(1 [2 3] 4 (5 [6 7] 8)))
+  ⇒ (1 5 4 (5 13 8))
+  (-tree-map-nodes 'keywordp (lambda (x) (symbol-name x)) '(1 :foo 4 ((5 6 :bar) :baz 8)))
+  ⇒ (1 ":foo" 4 ((5 6 ":bar") ":baz" 8))
+  (--tree-map-nodes (eq (car-safe it) 'add-mode) (-concat it (list :mode 'emacs-lisp-mode)) '(with-mode emacs-lisp-mode (foo bar) (add-mode a b) (baz (add-mode c d))))
+  ⇒ (with-mode emacs-lisp-mode (foo bar) (add-mode a b :mode emacs-lisp-mode) (baz (add-mode c d :mode emacs-lisp-mode)))
+#+END_SRC
+
+**** -tree-reduce =(fn tree)=
+
+#+BEGIN_SRC elisp
+  (*note -reduce-r::) for how exactly are lists of
+  zero or one element handled.
+
+  (-tree-reduce '+ '(1 (2 3) (4 5)))
+  ⇒ 15
+  (-tree-reduce 'concat '("strings" (" on" " various") ((" levels"))))
+  ⇒ "strings on various levels"
+  (--tree-reduce (cond ((stringp it) (concat it " " acc)) (t (let ((sn (symbol-name it))) (concat "<" sn ">" acc "</" sn ">")))) '(body (p "some words") (div "more" (b "bold") "words")))
+  ⇒ "<body><p>some words</p> <div>more <b>bold</b> words</div></body>"
+#+END_SRC
+
+**** -tree-reduce-from =(fn init-value tree)=
+
+#+BEGIN_SRC elisp
+  (-tree-reduce-from '+ 1 '(1 (1 1) ((1))))
+  ⇒ 8
+  (--tree-reduce-from (-concat acc (list it)) nil '(1 (2 3 (4 5)) (6 7)))
+  ⇒ ((7 6) ((5 4) 3 2) 1)
+#+END_SRC
+
+**** -tree-mapreduce =(fn folder tree)=
+
+#+BEGIN_SRC elisp
+  (*note -reduce-r-from::).
+
+  This is the same as calling ‘-tree-reduce’ (*note -tree-reduce::)
+  after ‘-tree-map’ (*note -tree-map::) but is twice as fast as it
+  only traverse the structure once.
+
+  (-tree-mapreduce 'list 'append '(1 (2 (3 4) (5 6)) (7 (8 9))))
+  ⇒ (1 2 3 4 5 6 7 8 9)
+  (--tree-mapreduce 1 (+ it acc) '(1 (2 (4 9) (2 1)) (7 (4 3))))
+  ⇒ 9
+  (--tree-mapreduce 0 (max acc (1+ it)) '(1 (2 (4 9) (2 1)) (7 (4 3))))
+  ⇒ 3
+#+END_SRC
+
+**** -tree-mapreduce-from =(fn folder init-value tree)=
+
+#+BEGIN_SRC elisp
+  (*note -reduce-r-from::).
+
+  This is the same as calling ‘-tree-reduce-from’ (*note
+						     -tree-reduce-from::) after ‘-tree-map’ (*note -tree-map::) but is
+  twice as fast as it only traverse the structure once.
+
+  (-tree-mapreduce-from 'identity '* 1 '(1 (2 (3 4) (5 6)) (7 (8 9))))
+  ⇒ 362880
+  (--tree-mapreduce-from (+ it it) (cons it acc) nil '(1 (2 (4 9) (2 1)) (7 (4 3))))
+  ⇒ (2 (4 (8 18) (4 2)) (14 (8 6)))
+  (concat "{" (--tree-mapreduce-from (cond ((-cons-pair? it) (concat (symbol-name (car it)) " -> " (symbol-name (cdr it)))) (t (concat (symbol-name it) " : {"))) (concat it (unless (or (equal acc "}") (equal (substring it (1- (length it))) "{")) ", ") acc) "}" '((elisp-mode (foo (bar . booze)) (baz . qux)) (c-mode (foo . bla) (bum . bam)))))
+  ⇒ "{elisp-mode : {foo : {bar -> booze}, baz -> qux}, c-mode : {foo -> bla, bum -> bam}}"
+#+END_SRC
+
+**** -clone =(list)=
+
+#+BEGIN_SRC elisp
+  (let* ((a '(1 2 3)) (b (-clone a))) (nreverse a) b)
+  ⇒ (1 2 3)
+#+END_SRC
+
+*** Threading Macros
+
+**** -> =(x &optional form &rest more)=
+
+#+BEGIN_SRC elisp
+  (-> '(2 3 5))
+  ⇒ (2 3 5)
+  (-> '(2 3 5) (append '(8 13)))
+  ⇒ (2 3 5 8 13)
+  (-> '(2 3 5) (append '(8 13)) (-slice 1 -1))
+  ⇒ (3 5 8)
+#+END_SRC
+
+**** ->> =(x &optional form &rest more)=
+
+#+BEGIN_SRC elisp
+  (->> '(1 2 3) (-map 'square))
+  ⇒ (1 4 9)
+  (->> '(1 2 3) (-map 'square) (-remove 'even?))
+  ⇒ (1 9)
+  (->> '(1 2 3) (-map 'square) (-reduce '+))
+  ⇒ 14
+#+END_SRC
+
+**** --> =(x &rest forms)=
+
+#+BEGIN_SRC elisp
+  (--> "def" (concat "abc" it "ghi"))
+  ⇒ "abcdefghi"
+  (--> "def" (concat "abc" it "ghi") (upcase it))
+  ⇒ "ABCDEFGHI"
+  (--> "def" (concat "abc" it "ghi") upcase)
+  ⇒ "ABCDEFGHI"
+#+END_SRC
+
+**** -as-> =(value variable &rest forms)=
+
+#+BEGIN_SRC elisp
+  (-as-> 3 my-var (1+ my-var) (list my-var) (mapcar (lambda (ele) (* 2 ele)) my-var))
+  ⇒ (8)
+  (-as-> 3 my-var 1+)
+  ⇒ 4
+  (-as-> 3 my-var)
+  ⇒ 3
+#+END_SRC
+
+**** -some-> =(x &optional form &rest more)=
+
+#+BEGIN_SRC elisp
+  (via ‘->’
+	 (*note ->::)), and when that result is non-nil, through the next
+  form, etc.
+
+  (-some-> '(2 3 5))
+  ⇒ (2 3 5)
+  (-some-> 5 square)
+  ⇒ 25
+  (-some-> 5 even? square)
+  ⇒ nil
+#+END_SRC
+
+**** -some->> =(x &optional form &rest more)=
+
+#+BEGIN_SRC elisp
+  (via ‘->>’
+	 (*note ->>::)), and when that result is non-nil, through the next
+  form, etc.
+
+  (-some->> '(1 2 3) (-map 'square))
+  ⇒ (1 4 9)
+  (-some->> '(1 3 5) (-last 'even?) (+ 100))
+  ⇒ nil
+  (-some->> '(2 4 6) (-last 'even?) (+ 100))
+  ⇒ 106
+#+END_SRC
+
+**** -some--> =(expr &rest forms)=
+
+#+BEGIN_SRC elisp
+  (*note -->::), while the result
+  is non-nil.  When EXPR evaluates to non-nil, thread the result
+  through the first of FORMS, and when that result is non-nil, thread
+  it through the next form, etc.
+
+  (-some--> "def" (concat "abc" it "ghi"))
+  ⇒ "abcdefghi"
+  (-some--> nil (concat "abc" it "ghi"))
+  ⇒ nil
+  (-some--> '(0 1) (-remove #'natnump it) (append it it) (-map #'1+ it))
+  ⇒ ()
+#+END_SRC
+
+**** -doto =(init &rest forms)=
+
+#+BEGIN_SRC elisp
+  (-doto (list 1 2 3) pop pop)
+  ⇒ (3)
+  (-doto (cons 1 2) (setcar 3) (setcdr 4))
+  ⇒ (3 . 4)
+  (gethash 'k (--doto (make-hash-table) (puthash 'k 'v it)))
+  ⇒ v
+#+END_SRC
+
+*** Binding
+
+**** -when-let (=(var val) &rest body)=
+
+#+BEGIN_SRC elisp
+  (*note -let::).
+
+  (-when-let (match-index (string-match "d" "abcd")) (+ match-index 2))
+  ⇒ 5
+  (-when-let ((&plist :foo foo) (list :foo "foo")) foo)
+  ⇒ "foo"
+  (-when-let ((&plist :foo foo) (list :bar "bar")) foo)
+  ⇒ nil
+#+END_SRC
+
+**** -when-let* =(vars-vals &rest body)=
+
+#+BEGIN_SRC elisp
+  (VAR VAL) pairs.
+
+  Note: binding is done according to ‘-let*’ (*note -let*::).  VALS
+  are evaluated sequentially, and evaluation stops after the first
+  nil VAL is encountered.
+
+  (-when-let* ((x 5) (y 3) (z (+ y 4))) (+ x y z))
+  ⇒ 15
+  (-when-let* ((x 5) (y nil) (z 7)) (+ x y z))
+  ⇒ nil
+#+END_SRC
+
+**** -if-let (=(var val) then &rest else)=
+
+#+BEGIN_SRC elisp
+  (*note -let::).
+
+  (-if-let (match-index (string-match "d" "abc")) (+ match-index 3) 7)
+  ⇒ 7
+  (--if-let (even? 4) it nil)
+  ⇒ t
+#+END_SRC
+
+**** -if-let* =(vars-vals then &rest else)=
+
+#+BEGIN_SRC elisp
+  (VAR
+   VAL) pairs.
+
+  Note: binding is done according to ‘-let*’ (*note -let*::).  VALS
+  are evaluated sequentially, and evaluation stops after the first
+  nil VAL is encountered.
+
+  (-if-let* ((x 5) (y 3) (z 7)) (+ x y z) "foo")
+  ⇒ 15
+  (-if-let* ((x 5) (y nil) (z 7)) (+ x y z) "foo")
+  ⇒ "foo"
+  (-if-let* (((_ _ x) '(nil nil 7))) x)
+  ⇒ 7
+#+END_SRC
+
+**** -let =(varlist &rest body)=
+
+#+BEGIN_SRC elisp
+  (PATTERN SOURCE).  Each
+  PATTERN is matched against the SOURCE "structurally".  SOURCE is
+  only evaluated once for each PATTERN.  Each PATTERN is matched
+  recursively, and can therefore contain sub-patterns which are
+  matched against corresponding sub-expressions of SOURCE.
+
+  All the SOURCEs are evalled before any symbols are bound (i.e.  "in
+       parallel").
+
+  If VARLIST only contains one (PATTERN SOURCE) element, you can
+  optionally specify it using a vector and discarding the outer-most
+  parens.  Thus
+
+  (-let ((PATTERN SOURCE)) ...)
+
+  becomes
+
+  (-let [PATTERN SOURCE] ...).
+
+  ‘-let’ (*note -let::) uses a convention of not binding places
+  (symbols) starting with _ whenever it’s possible.  You can use this
+  to skip over entries you don’t care about.  However, this is not
+  ,*always* possible (as a result of implementation) and these symbols
+  might get bound to undefined values.
+
+  Following is the overview of supported patterns.  Remember that
+  patterns can be matched recursively, so every a, b, aK in the
+  following can be a matching construct and not necessarily a
+  symbol/variable.
+
+  Symbol:
+
+  a - bind the SOURCE to A.  This is just like regular ‘let’.
+
+  Conses and lists:
+
+  (a) - bind ‘car’ of cons/list to A
+
+  (a .  b) - bind car of cons to A and ‘cdr’ to B
+
+  (a b) - bind car of list to A and ‘cadr’ to B
+
+  (a1 a2 a3 ...) - bind 0th car of list to A1, 1st to A2, 2nd to
+  A3...
+
+  (a1 a2 a3 ... aN .  rest) - as above, but bind the Nth cdr to REST.
+
+  Vectors:
+
+  [a] - bind 0th element of a non-list sequence to A (works with
+							    vectors, strings, bit arrays...)
+
+  [a1 a2 a3 ...] - bind 0th element of non-list sequence to A0, 1st
+  to A1, 2nd to A2, ...  If the PATTERN is shorter than SOURCE, the
+  values at places not in PATTERN are ignored.  If the PATTERN is
+  longer than SOURCE, an ‘error’ is thrown.
+
+  [a1 a2 a3 ... &rest rest] - as above, but bind the rest of the
+  sequence to REST.  This is conceptually the same as improper list
+  matching (a1 a2 ... aN .  rest)
+
+  Key/value stores:
+
+  (&plist key0 a0 ... keyN aN) - bind value mapped by keyK in the
+  SOURCE plist to aK. If the value is not found, aK is nil.  Uses
+  ‘plist-get’ to fetch values.
+
+  (&alist key0 a0 ... keyN aN) - bind value mapped by keyK in the
+  SOURCE alist to aK. If the value is not found, aK is nil.  Uses
+  ‘assoc’ to fetch values.
+
+  (&hash key0 a0 ... keyN aN) - bind value mapped by keyK in the
+  SOURCE hash table to aK. If the value is not found, aK is nil.
+  Uses ‘gethash’ to fetch values.
+
+  Further, special keyword &keys supports "inline" matching of
+  plist-like key-value pairs, similarly to &keys keyword of
+  ‘cl-defun’.
+
+  (a1 a2 ... aN &keys key1 b1 ... keyN bK)
+
+  This binds N values from the list to a1 ... aN, then interprets the
+  cdr as a plist (see key/value matching above).
+
+  A shorthand notation for kv-destructuring exists which allows the
+  patterns be optionally left out and derived from the key name in
+  the following fashion:
+
+  - a key :foo is converted into ‘foo’ pattern, - a key ’bar is
+  converted into ‘bar’ pattern, - a key "baz" is converted into ‘baz’
+  pattern.
+
+  That is, the entire value under the key is bound to the derived
+  variable without any further destructuring.
+
+  This is possible only when the form following the key is not a
+  valid pattern (i.e.  not a symbol, a cons cell or a vector).
+  Otherwise the matching proceeds as usual and in case of an invalid
+  spec fails with an error.
+
+  Thus the patterns are normalized as follows:
+
+  ;; derive all the missing patterns (&plist :foo ’bar "baz") =>
+  (&plist :foo foo ’bar bar "baz" baz)
+
+  ;; we can specify some but not others (&plist :foo ’bar
+  explicit-bar) => (&plist :foo foo ’bar explicit-bar)
+
+  ;; nothing happens, we store :foo in x (&plist :foo x) => (&plist
+  :foo x)
+
+  ;; nothing happens, we match recursively (&plist :foo (a b c)) =>
+  (&plist :foo (a b c))
+
+  You can name the source using the syntax SYMBOL &as PATTERN.  This
+  syntax works with lists (proper or improper), vectors and all types
+  of maps.
+
+  (list &as a b c) (list 1 2 3)
+
+  binds A to 1, B to 2, C to 3 and LIST to (1 2 3).
+
+  Similarly:
+
+  (bounds &as beg .  end) (cons 1 2)
+
+  binds BEG to 1, END to 2 and BOUNDS to (1 .  2).
+
+  (items &as first .  rest) (list 1 2 3)
+
+  binds FIRST to 1, REST to (2 3) and ITEMS to (1 2 3)
+
+  [vect &as _ b c] [1 2 3]
+
+  binds B to 2, C to 3 and VECT to [1 2 3] (_ avoids binding as
+					      usual).
+
+  (plist &as &plist :b b) (list :a 1 :b 2 :c 3)
+
+  binds B to 2 and PLIST to (:a 1 :b 2 :c 3).  Same for &alist and
+  &hash.
+
+  This is especially useful when we want to capture the result of a
+  computation and destructure at the same time.  Consider the form
+  (function-returning-complex-structure) returning a list of two
+  vectors with two items each.  We want to capture this entire result
+  and pass it to another computation, but at the same time we want to
+  get the second item from each vector.  We can achieve it with
+  pattern
+
+  (result &as [_ a] [_ b]) (function-returning-complex-structure)
+
+  Note: Clojure programmers may know this feature as the ":as
+       binding".  The difference is that we put the &as at the front
+  because we need to support improper list binding.
+
+  (-let (([a (b c) d] [1 (2 3) 4])) (list a b c d))
+  ⇒ (1 2 3 4)
+  (-let [(a b c . d) (list 1 2 3 4 5 6)] (list a b c d))
+  ⇒ (1 2 3 (4 5 6))
+  (-let [(&plist :foo foo :bar bar) (list :baz 3 :foo 1 :qux 4 :bar 2)] (list foo bar))
+  ⇒ (1 2)
+#+END_SRC
+
+**** -let* =(varlist &rest body)=
+
+#+BEGIN_SRC elisp
+  (PATTERN SOURCE).  Each
+  PATTERN is matched against the SOURCE structurally.  SOURCE is only
+  evaluated once for each PATTERN.
+
+  Each SOURCE can refer to the symbols already bound by this VARLIST.
+  This is useful if you want to destructure SOURCE recursively but
+  also want to name the intermediate structures.
+
+  See ‘-let’ (*note -let::) for the list of all possible patterns.
+
+  (-let* (((a . b) (cons 1 2)) ((c . d) (cons 3 4))) (list a b c d))
+  ⇒ (1 2 3 4)
+  (-let* (((a . b) (cons 1 (cons 2 3))) ((c . d) b)) (list a b c d))
+  ⇒ (1 (2 . 3) 2 3)
+  (-let* (((&alist "foo" foo "bar" bar) (list (cons "foo" 1) (cons "bar" (list 'a 'b 'c)))) ((a b c) bar)) (list foo a b c bar))
+  ⇒ (1 a b c (a b c))
+#+END_SRC
+
+**** -lambda =(match-form &rest body)=
+
+#+BEGIN_SRC elisp
+  (-lambda (x) body) (-lambda (x y ...) body)
+
+  has the usual semantics of ‘lambda’.  Furthermore, these get
+  translated into normal ‘lambda’, so there is no performance
+  penalty.
+
+  See ‘-let’ (*note -let::) for a description of the destructuring
+  mechanism.
+
+  (-map (-lambda ((x y)) (+ x y)) '((1 2) (3 4) (5 6)))
+  ⇒ (3 7 11)
+  (-map (-lambda ([x y]) (+ x y)) '([1 2] [3 4] [5 6]))
+  ⇒ (3 7 11)
+  (funcall (-lambda ((_ . a) (_ . b)) (-concat a b)) '(1 2 3) '(4 5 6))
+  ⇒ (2 3 5 6)
+#+END_SRC
+
+**** -setq =([match-form val] ...)=
+
+#+BEGIN_SRC elisp
+  (let (a) (-setq a 1) a)
+  ⇒ 1
+  (let (a b) (-setq (a b) (list 1 2)) (list a b))
+  ⇒ (1 2)
+  (let (c) (-setq (&plist :c c) (list :c "c")) c)
+  ⇒ "c"
+#+END_SRC
+
+*** Side Effects
+
+**** -each =(list fn)=
+
+#+BEGIN_SRC elisp
+  (*note -each-indexed::).
+
+  (let (l) (-each '(1 2 3) (lambda (x) (push x l))) l)
+  ⇒ (3 2 1)
+  (let (l) (--each '(1 2 3) (push it l)) l)
+  ⇒ (3 2 1)
+  (-each '(1 2 3) #'identity)
+  ⇒ nil
+#+END_SRC
+
+**** -each-while =(list pred fn)=
+
+#+BEGIN_SRC elisp
+  (PRED ITEM) is non-nil.  Once
+  an ITEM is reached for which PRED returns nil, FN is no longer
+  called.  Return nil; this function is intended for side effects.
+
+  Its anaphoric counterpart is ‘--each-while’.
+
+  (let (l) (-each-while '(2 4 5 6) #'even? (lambda (x) (push x l))) l)
+  ⇒ (4 2)
+  (let (l) (--each-while '(1 2 3 4) (< it 3) (push it l)) l)
+  ⇒ (2 1)
+  (let ((s 0)) (--each-while '(1 3 4 5) (< it 5) (setq s (+ s it))) s)
+  ⇒ 8
+#+END_SRC
+
+**** -each-indexed =(list fn)=
+
+#+BEGIN_SRC elisp
+  (funcall FN INDEX ITEM).  Return nil; this function
+  is intended for side effects.
+
+  See also: ‘-map-indexed’ (*note -map-indexed::).
+
+  (let (l) (-each-indexed '(a b c) (lambda (i x) (push (list x i) l))) l)
+  ⇒ ((c 2) (b 1) (a 0))
+  (let (l) (--each-indexed '(a b c) (push (list it it-index) l)) l)
+  ⇒ ((c 2) (b 1) (a 0))
+  (let (l) (--each-indexed () (push it l)) l)
+  ⇒ ()
+#+END_SRC
+
+**** -each-r =(list fn)=
+
+#+BEGIN_SRC elisp
+  (let (l) (-each-r '(1 2 3) (lambda (x) (push x l))) l)
+  ⇒ (1 2 3)
+  (let (l) (--each-r '(1 2 3) (push it l)) l)
+  ⇒ (1 2 3)
+  (-each-r '(1 2 3) #'identity)
+  ⇒ nil
+#+END_SRC
+
+**** -each-r-while =(list pred fn)=
+
+#+BEGIN_SRC elisp
+  (PRED ITEM) is
+  non-nil.  Once an ITEM is reached for which PRED returns nil, FN is
+  no longer called.  Return nil; this function is intended for side
+  effects.
+
+  Its anaphoric counterpart is ‘--each-r-while’.
+
+  (let (l) (-each-r-while '(2 4 5 6) #'even? (lambda (x) (push x l))) l)
+  ⇒ (6)
+  (let (l) (--each-r-while '(1 2 3 4) (>= it 3) (push it l)) l)
+  ⇒ (3 4)
+  (let ((s 0)) (--each-r-while '(1 2 3 5) (> it 1) (setq s (+ s it))) s)
+  ⇒ 10
+#+END_SRC
+
+**** -dotimes =(num fn)=
+
+#+BEGIN_SRC elisp
+  (let (s) (-dotimes 3 (lambda (n) (push n s))) s)
+  ⇒ (2 1 0)
+  (let (s) (-dotimes 0 (lambda (n) (push n s))) s)
+  ⇒ ()
+  (let (s) (--dotimes 5 (push it s)) s)
+  ⇒ (4 3 2 1 0)
+#+END_SRC
+
+*** Destructive operations
+
+**** !cons =(car cdr)=
+
+#+BEGIN_SRC elisp
+  (let (l) (!cons 5 l) l)
+      ⇒ (5)
+  (let ((l '(3))) (!cons 5 l) l)
+  ⇒ (5 3)
+#+END_SRC
+
+**** !cdr =(list)=
+
+#+BEGIN_SRC elisp
+  (let ((l '(3))) (!cdr l) l)
+  ⇒ ()
+  (let ((l '(3 5))) (!cdr l) l)
+  ⇒ (5)
+#+END_SRC
+
+*** Function combinators
+
+**** -partial =(fun &rest args)=
+
+#+BEGIN_SRC elisp
+  (funcall (-partial #'+ 5))
+  ⇒ 5
+  (funcall (-partial #'- 5) 3)
+  ⇒ 2
+  (funcall (-partial #'+ 5 2) 3)
+  ⇒ 10
+#+END_SRC
+
+**** -rpartial =(fn &rest args)=
+
+#+BEGIN_SRC elisp
+  (*note -partial::), except the
+  arguments are fixed starting from the right rather than the left.
+
+  (funcall (-rpartial #'- 5))
+  ⇒ -5
+  (funcall (-rpartial #'- 5) 8)
+  ⇒ 3
+  (funcall (-rpartial #'- 5 2) 10)
+  ⇒ 3
+#+END_SRC
+
+**** -juxt =(&rest fns)=
+
+#+BEGIN_SRC elisp
+  (funcall (-juxt) 1 2)
+  ⇒ ()
+  (funcall (-juxt #'+ #'- #'* #'/) 7 5)
+  ⇒ (12 2 35 1)
+  (mapcar (-juxt #'number-to-string #'1+) '(1 2))
+  ⇒ (("1" 2) ("2" 3))
+#+END_SRC
+
+**** -compose =(&rest fns)=
+
+#+BEGIN_SRC elisp
+  (funcall (-compose #'- #'1+ #'+) 1 2 3)
+  ⇒ -7
+  (funcall (-compose #'identity #'1+) 3)
+  ⇒ 4
+  (mapcar (-compose #'not #'stringp) '(nil ""))
+  ⇒ (t nil)
+#+END_SRC
+
+**** -applify =(fn)=
+
+#+BEGIN_SRC elisp
+  (funcall (-applify #'+) nil)
+  ⇒ 0
+  (mapcar (-applify #'+) '((1 1 1) (1 2 3) (5 5 5)))
+  ⇒ (3 6 15)
+  (funcall (-applify #'<) '(3 6))
+  ⇒ t
+#+END_SRC
+
+**** -on =(op trans)=
+
+#+BEGIN_SRC elisp
+  (funcall (-on #’+ #’1+) 1 2 3) = (+ (1+ 1) (1+ 2) (1+ 3)) (funcall
+							       (-on #’+ #’1+)) = (+)
+
+  (-sort (-on #'< #'length) '((1 2 3) (1) (1 2)))
+  ⇒ ((1) (1 2) (1 2 3))
+  (funcall (-on #'min #'string-to-number) "22" "2" "1" "12")
+  ⇒ 1
+  (-min-by (-on #'> #'length) '((1 2 3) (4) (1 2)))
+  ⇒ (4)
+#+END_SRC
+
+**** -flip =(fn)=
+
+#+BEGIN_SRC elisp
+  (funcall (-flip #’-) 1 2) = (- 2 1)
+
+  See also: ‘-rotate-args’ (*note -rotate-args::).
+
+  (-sort (-flip #'<) '(4 3 6 1))
+  ⇒ (6 4 3 1)
+  (funcall (-flip #'-) 3 2 1 10)
+  ⇒ 4
+  (funcall (-flip #'1+) 1)
+  ⇒ 2
+#+END_SRC
+
+**** -rotate-args =(n fn)=
+
+#+BEGIN_SRC elisp
+  (left if N
+	is negative) just like ‘-rotate’ (*note -rotate::), and applies FN
+  to the result.
+
+  See also: ‘-flip’ (*note -flip::).
+
+  (funcall (-rotate-args -1 #'list) 1 2 3 4)
+  ⇒ (2 3 4 1)
+  (funcall (-rotate-args 1 #'-) 1 10 100)
+  ⇒ 89
+  (funcall (-rotate-args 2 #'list) 3 4 5 1 2)
+  ⇒ (1 2 3 4 5)
+#+END_SRC
+
+**** -const =(c)=
+
+#+BEGIN_SRC elisp
+  (funcall (-const 2) 1 3 "foo")
+  ⇒ 2
+  (mapcar (-const 1) '("a" "b" "c" "d"))
+  ⇒ (1 1 1 1)
+  (-sum (mapcar (-const 1) '("a" "b" "c" "d")))
+  ⇒ 4
+#+END_SRC
+
+**** -cut =(&rest params)=
+
+#+BEGIN_SRC elisp
+  (funcall (-cut list 1 <> 3 <> 5) 2 4)
+  ⇒ (1 2 3 4 5)
+  (-map (-cut funcall <> 5) `(1+ 1- ,(lambda (x) (/ 1.0 x))))
+  ⇒ (6 4 0.2)
+  (-map (-cut <> 1 2 3) '(list vector string))
+  ⇒ ((1 2 3) [1 2 3] "\1\2\3")
+#+END_SRC
+
+**** -not =(pred)=
+
+#+BEGIN_SRC elisp
+  (*note -andfn::) and ‘-orfn’ (*note -orfn::).
+
+  (funcall (-not #'numberp) "5")
+  ⇒ t
+  (-sort (-not #'<) '(5 2 1 0 6))
+  ⇒ (6 5 2 1 0)
+  (-filter (-not (-partial #'< 4)) '(1 2 3 4 5 6 7 8))
+  ⇒ (1 2 3 4)
+#+END_SRC
+
+**** -orfn =(&rest preds)=
+
+#+BEGIN_SRC elisp
+  (*note -andfn::) and ‘-not’ (*note -not::).
+
+  (-filter (-orfn #'natnump #'booleanp) '(1 nil "a" -4 b c t))
+  ⇒ (1 nil t)
+  (funcall (-orfn #'symbolp (-cut string-match-p "x" <>)) "axe")
+  ⇒ 1
+  (funcall (-orfn #'= #'+) 1 1)
+  ⇒ t
+#+END_SRC
+
+**** -andfn =(&rest preds)=
+
+#+BEGIN_SRC elisp
+  (*note -orfn::) and ‘-not’ (*note -not::).
+
+  (-filter (-andfn #'numberp (-cut < <> 5)) '(a 1 b 6 c 2))
+  ⇒ (1 2)
+  (mapcar (-andfn #'numberp #'1+) '(a 1 b 6))
+  ⇒ (nil 2 nil 7)
+  (funcall (-andfn #'= #'+) 1 1)
+  ⇒ 2
+#+END_SRC
+
+**** -iteratefn =(fn n)=
+
+#+BEGIN_SRC elisp
+  (*note -applify::) first to turn it into a
+  unary function.
+
+  With n = 0, this acts as identity function.
+
+  In types: (a -> a) -> Int -> a -> a.
+
+  This function satisfies the following law:
+
+  (funcall (-iteratefn fn n) init) = (-last-item (-iterate fn init
+							   (1+ n))).
+
+  (funcall (-iteratefn (lambda (x) (* x x)) 3) 2)
+  ⇒ 256
+  (funcall (-iteratefn '1+ 3) 1)
+  ⇒ 4
+  (funcall (-iteratefn 'cdr 3) '(1 2 3 4 5))
+  ⇒ (4 5)
+#+END_SRC
+
+**** -fixfn =(fn &optional equal-test halt-test)=
+
+#+BEGIN_SRC elisp
+(least) fixpoint of FN.
+
+    FN must be a unary function.  The returned lambda takes a single
+    argument, X, the initial value for the fixpoint iteration.  The
+    iteration halts when either of the following conditions is
+    satisfied:
+
+    1.  Iteration converges to the fixpoint, with equality being tested
+    using EQUAL-TEST.  If EQUAL-TEST is not specified, ‘equal’ is used.
+    For functions over the floating point numbers, it may be necessary
+    to provide an appropriate approximate comparison test.
+
+    2.  HALT-TEST returns a non-nil value.  HALT-TEST defaults to a
+    simple counter that returns t after ‘-fixfn-max-iterations’, to
+    guard against infinite iteration.  Otherwise, HALT-TEST must be a
+    function that accepts a single argument, the current value of X,
+    and returns non-nil as long as iteration should continue.  In this
+    way, a more sophisticated convergence test may be supplied by the
+    caller.
+
+    The return value of the lambda is either the fixpoint or, if
+    iteration halted before converging, a cons with car ‘halted’ and
+    cdr the final output from HALT-TEST.
+
+    In types: (a -> a) -> a -> a.
+
+    (funcall (-fixfn #'cos #'approx=) 0.7)
+    ⇒ 0.7390851332151607
+    (funcall (-fixfn (lambda (x) (expt (+ x 10) 0.25))) 2.0)
+    ⇒ 1.8555845286409378
+    (funcall (-fixfn #'sin #'approx=) 0.1)
+    ⇒ (halted . t)
+#+END_SRC
+
+**** -prodfn =(&rest fns)=
+
+#+BEGIN_SRC elisp
+  (funcall (-prodfn '1+ '1- 'number-to-string) '(1 2 3))
+  ⇒ (2 1 "3")
+  (-map (-prodfn '1+ '1-) '((1 2) (3 4) (5 6) (7 8)))
+  ⇒ ((2 1) (4 3) (6 5) (8 7))
+  (apply '+ (funcall (-prodfn 'length 'string-to-number) '((1 2 3) "15")))
+  ⇒ 18
 #+END_SRC
