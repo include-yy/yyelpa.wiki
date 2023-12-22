@@ -145,7 +145,7 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 
 **** |-splice =(pred fun list)= |--splice =(pred form list)=
 
-对表 =list= 中满足 =pred= 的元素调用 =fun= ，将结果表插入元素所在位置并“剥皮”。可当作 =,@= 使用。
+对表 =list= 中满足 =pred= 的元素调用 =fun= ，将结果表插入元素所在位置并“剥皮”。可当作 ~,@~ 使用。
 
 #+BEGIN_SRC elisp
   (-splice 'even? (lambda (x) (list x x)) '(1 2 3 4))
@@ -167,6 +167,8 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
   ⇒ (1 2)
   (--splice-list (keywordp it) '(a b c) '(1 :foo 2))
   ⇒ (1 a b c 2)
+  (--splice-list (keywordp it) '(a b c) '(1 :foo :bar))
+  ⇒ (1 a b c a b c)
 #+END_SRC
 
 **** |-mapcat =(fn list)= |--mapcat =(form list)=
