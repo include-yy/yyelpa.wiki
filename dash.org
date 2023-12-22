@@ -112,6 +112,8 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 
 =-map-indexed= 直接使用了 =--map-indexed= ，而后者使用了 =--each= 。
 
+相似的函数有 =seq-map-indexed= 。
+
 #+BEGIN_SRC elisp
   (-map-indexed (lambda (index item) (- item index)) '(1 2 3 4))
   ⇒ (1 1 1 1)
@@ -141,9 +143,9 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
   ⇒ ((nil . 0) (nil . 1) (t . 2) (t . 3))
 #+END_SRC
 
-**** |-splice =(pred fn list)= |--splice =(pred form list)=
+**** |-splice =(pred fun list)= |--splice =(pred form list)=
 
-使用 =fn= 生成的表插入满足 =pred= 条件元素的位置。
+对表 =list= 中满足 =pred= 的元素调用 =fun= ，将结果表插入元素所在位置并“剥皮”。可当作 =,@= 使用。
 
 #+BEGIN_SRC elisp
   (-splice 'even? (lambda (x) (list x x)) '(1 2 3 4))
@@ -156,7 +158,7 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 
 **** |-splice-list =(pred new-list list)= |--splice-list =(pred new-list list)=
 
-将新表 =new-list= 插入到满足 =pred= 的元素的位置。
+将满足 =pred= 的元素替换为 =new-list= ，并剥开 =new-list= 。
 
 #+BEGIN_SRC elisp
   (-splice-list 'keywordp '(a b c) '(1 :foo 2))
@@ -169,7 +171,7 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 
 **** |-mapcat =(fn list)= |--mapcat =(form list)=
 
-与 =-map= 类似，但是会将结果连起来而不是放在表中。
+返回将 =fn= 作用于 =list= 各元素后将结果串起来的表。 =fn= 必须返回表。
 
 #+BEGIN_SRC elisp
   (-mapcat 'list '(1 2 3))
@@ -182,13 +184,17 @@ dash.el 本身提供了内置的 info 文档（不过 yyelpa 并未包含），R
 
 **** |-copy =(list)=
 
-对列表 =list= 进行浅拷贝。
+对列表 =list= 进行浅拷贝。内部直接使用了 =copy-sequence= ，因此可用于其他序列类型。
 
 #+BEGIN_SRC elisp
   (-copy '(1 2 3))
   ⇒ (1 2 3)
   (let ((a '(1 2 3))) (eq a (-copy a)))
   ⇒ nil
+  (-copy [1 2 3])
+  ⇒ [1 2 3]
+  (-copy "123")
+  ⇒ "123"
 #+END_SRC
 
 *** COMMENT Sublist selection
