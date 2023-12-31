@@ -1,0 +1,23 @@
+#+OPTIONS: toc:nil
+
+tetosave.el 是一个能够自动保存 buffer 的插件，它源自 lazycat 开发的 [[https://github.com/manateelazycat/auto-save][auto-save]]。我在原插件的基础上简单重构了一下代码并修改了包名（Emacs 内置了 autosave 功能，但与自动文件保存有些区别，它会保存文件的副本而不是原地保存），并没有实际功能上太大的变化。
+
+在通过包管理器安装 tetosave 后，用户可以在配置文件中加入 =(tetosave-enable)= 来启动自动保存功能（我已添加 autoload），并且可以通过命令 =tetosave-disable= 来禁用自动保存。
+
+该包一共提供了三个可用选项，分别是：
+
+- =tetosave-idle= ，当 emacs 处于 idle 状态后在执行保存之前的等待秒数，为数字类型，默认为 1 秒
+- =tetosave-silent= ，是否静默保存，即是否打印所有被保存的 buffer 名，默认为 t ，即不打印
+- =tetosave-delete-trailing-whitespace= ，是否在保存时删除多余的空格，默认为 t，即删除
+
+请在调用 =tetosave-enable= 前设定 =tetosave-idle= 的值，否则不会生效。若需要在 tetosave 已生效的状态下更改保存延时，可先修改 =tetosave-idle= 的值，随后调用 =tetosave-disable= 后调用 =tetosave-enable= 重新启动。
+
+若不想在某些 buffer 中执行自动保存操作，可添加判断函数到 =tetosave-disable-predicates= 中，函数会在 buffer 环境中求值，若返回 t 则说明该 buffer 不进行自动保存。例如，若用户不想在 =authinfo-mode= 下进行保存可添加以下函数：
+
+#+BEGIN_SRC elisp
+  (add-to-list 'auto-save-disable-predicates
+	       (lambda () (eq major-mode 'authinfo-mode)))
+#+END_SRC
+
+- Repo Address: https://github.com/include-yy/tetosave
+- Current Commit: [[https://github.com/include-yy/tetosave/commit/7613da5b5cc33c4493ff6da53234102b3ecb0e72][7613da5b5cc33c4493ff6da53234102b3ecb0e72]]
